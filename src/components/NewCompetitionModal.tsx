@@ -1,6 +1,6 @@
 import { COMPETITION_FORMATS } from './competitionFormats';
 import { ModalOverlay } from './ModalOverlay';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useSquash } from '../context/SquashContext';
 import type { CompetitionFormat, Competition, CompetitionFixture, MatchFormat, Player } from '../types/squash';
 import { getPlayersForFolder } from '../utils/folderUtils';
@@ -65,6 +65,15 @@ export const NewCompetitionModal: React.FC<NewCompetitionModalProps> = ({ isOpen
   const [selectedFolderBId, setSelectedFolderBId] = useState<string>(folders[2]?.id ?? folders[0]?.id ?? '');
 
   const [isCreatedToast, setIsCreatedToast] = useState(false);
+  const pendingCreation = useRef<{ timer: ReturnType<typeof setTimeout> | null; submitted: boolean }>({ timer: null, submitted: false });
+  useEffect(() => {
+    const pending = pendingCreation.current;
+    return () => {
+      if (pending.timer !== null) clearTimeout(pending.timer);
+      pending.timer = null;
+      pending.submitted = false;
+    };
+  }, [isOpen]);
 
   // Fresh wizard every time it's opened — this modal never unmounts between opens
   // (App.tsx always renders it), so state would otherwise carry over from last time.
@@ -139,6 +148,8 @@ export const NewCompetitionModal: React.FC<NewCompetitionModalProps> = ({ isOpen
   });
 
   const executeCreate = () => {
+    if (pendingCreation.current.submitted) return;
+    pendingCreation.current.submitted = true;
     const participantIds =
       selectedFormat === 'INTERCLUB_4VS4'
         ? [...teamAPlayers, ...teamBPlayers].map((p) => p.id)
@@ -179,7 +190,8 @@ export const NewCompetitionModal: React.FC<NewCompetitionModalProps> = ({ isOpen
     });
 
     setIsCreatedToast(true);
-    setTimeout(() => {
+    pendingCreation.current.timer = setTimeout(() => {
+      pendingCreation.current.timer = null;
       setIsCreatedToast(false);
       onClose();
       onCreated?.(created);

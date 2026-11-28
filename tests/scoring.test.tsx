@@ -247,6 +247,7 @@ describe('live squash scoring', () => {
   });
   it('updates a default jersey when no match-specific override was chosen', () => {
     const { result, p1, p2, state } = setup();
+    act(() => result.current.cancelActiveMatch());
     act(() => result.current.startMatch(p1.id, p2.id, 'SINGLE_GAME', 'FRIENDLY', p1.id, 'R'));
     act(() => result.current.updatePlayer(p1.id, { name: p1.name, avatarBgColor: '#ABCDEF' }));
     expect(state().match.player1.avatarBgColor).toBe('#ABCDEF');
@@ -308,5 +309,62 @@ describe('live squash scoring', () => {
     expect(() => result.current.addPlayer('A'.repeat(41))).toThrow(/40 characters/);
     expect(() => result.current.updatePlayer(p1.id, { name: 'A'.repeat(41), avatarBgColor: '#000000' })).toThrow(/40 characters/);
     expect(() => result.current.addPlayer('Alex', { nickname: 'A'.repeat(19) })).toThrow(/18 characters/);
+  });
+});
+
+
+describe('match and competition action guards', () => {
+  beforeEach(() => { vi.spyOn(window, 'alert').mockImplementation(() => {}); });
+  it('does not replace an active match with a new setup', () => {
+    const { result, p1, p2, state } = setup(); const originalId = state().match.id;
+    act(() => result.current.startMatch(p2.id, p1.id, 'SINGLE_GAME', 'FRIENDLY', p1.id, 'R'));
+    expect(state().match.id).toBe(originalId);
+    expect(window.alert).toHaveBeenCalledWith(expect.stringMatching(/already active/));
+  });
+  it.each(['missing', 'same player', 'fractional target', 'invalid handicap', 'foreign server'])(
+    'rejects invalid setup without substituting a roster player: %s', kind => {
+      const { result } = renderHook(() => useSquash(), { wrapper });
+      const [p1, p2] = result.current.players;
+      act(() => result.current.startMatch(kind === 'missing' ? 'missing-player' : p1.id, kind === 'same player' ? p1.id : p2.id,
+        'SINGLE_GAME', 'FRIENDLY', kind === 'foreign server' ? 'stranger' : p1.id, 'R', false, undefined,
+        kind === 'fractional target' ? 11.5 : 11, undefined, true, undefined, undefined, kind === 'invalid handicap' ? 11 : 0));
+      expect(result.current.activeMatchState).toBeNull();
+      expect(window.alert).toHaveBeenCalled();
+    });
+  it('keeps the first match when two starts are batched', () => {
+    const { result } = renderHook(() => useSquash(), { wrapper }); const [p1, p2] = result.current.players;
+    act(() => {
+      result.current.startMatch(p1.id, p2.id, 'BEST_OF_3', 'FRIENDLY', p1.id, 'L');
+      result.current.startMatch(p2.id, p1.id, 'SINGLE_GAME', 'FRIENDLY', p2.id, 'R');
+    });
+    expect(result.current.activeMatchState!.match).toMatchObject({ matchFormat: 'BEST_OF_3', player1: { id: p1.id }, initialServeSide: 'L' });
+  });
+  it('does not delete a player from the live match or an active competition', () => {
+    const { result, p1 } = setup();
+    act(() => result.current.deletePlayer(p1.id));
+    expect(result.current.players.some(player => player.id === p1.id)).toBe(true);
+    act(() => result.current.cancelActiveMatch());
+    const memberId = result.current.competitions.find(competition => competition.status === 'ACTIVE')!.participantIds[0];
+    act(() => result.current.deletePlayer(memberId));
+    expect(result.current.players.some(player => player.id === memberId)).toBe(true);
+  });
+  it('protects an active fixture from archive and competition deletion', () => {
+    const { result } = renderHook(() => useSquash(), { wrapper }); const [p1, p2] = result.current.players;
+    const competition = result.current.competitions.find(item => item.status === 'ACTIVE')!;
+    act(() => result.current.startMatch(p1.id, p2.id, 'SINGLE_GAME', 'FRIENDLY', p1.id, 'R', true, competition.id));
+    act(() => result.current.setCompetitionStatus(competition.id, 'COMPLETED'));
+    act(() => result.current.deleteCompetition(competition.id));
+    expect(result.current.competitions.find(item => item.id === competition.id)?.status).toBe('ACTIVE');
+    act(() => result.current.cancelActiveMatch());
+    act(() => result.current.setCompetitionStatus(competition.id, 'COMPLETED'));
+    expect(result.current.competitions.find(item => item.id === competition.id)?.status).toBe('COMPLETED');
+  });
+  it('allows deleting an unrelated profile while keeping its historical snapshots', () => {
+    const { result } = renderHook(() => useSquash(), { wrapper });
+    for (const competition of result.current.competitions) act(() => result.current.setCompetitionStatus(competition.id, 'COMPLETED'));
+    const id = result.current.matches[0].player1.id; const history = result.current.matches;
+    act(() => result.current.deletePlayer(id));
+    expect(result.current.players.some(player => player.id === id)).toBe(false);
+    expect(result.current.matches).toEqual(history);
   });
 });
