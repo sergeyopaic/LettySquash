@@ -3,6 +3,7 @@ import { useSquash } from '../context/SquashContext';
 import type { MatchFormat } from '../types/squash';
 import { X, Sparkles, Zap, Info, BookOpen, Smartphone, RotateCcw } from 'lucide-react';
 import { WELCOME_BANNER_RESTORED_EVENT } from './LettyBanner';
+import { DatabaseBackupPanel } from './DatabaseBackupPanel';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -11,7 +12,7 @@ interface SettingsModalProps {
   onOpenHowToUseApp?: () => void;
 }
 
-type SettingsTab = 'MASCOT' | 'QUICK_MATCH' | 'ABOUT';
+type SettingsTab = 'MASCOT' | 'QUICK_MATCH' | 'DATA' | 'ABOUT';
 
 const FORMAT_OPTIONS: { id: MatchFormat; label: string; desc: string }[] = [
   { id: 'BEST_OF_3', label: 'Best of 3', desc: 'First to 2 games' },
@@ -42,13 +43,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const tabs: { id: SettingsTab; label: string; icon: React.ReactNode }[] = [
     { id: 'QUICK_MATCH', label: 'Quick Match', icon: <Zap className="w-3.5 h-3.5" /> },
+    { id: 'DATA', label: 'Data', icon: <RotateCcw className="w-3.5 h-3.5" /> },
     { id: 'MASCOT', label: 'Mascot Tips', icon: <Sparkles className="w-3.5 h-3.5" /> },
     { id: 'ABOUT', label: 'About', icon: <Info className="w-3.5 h-3.5" /> },
   ];
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="bg-white rounded-t-3xl sm:rounded-3xl p-5 max-w-md w-full shadow-2xl space-y-4 animate-in slide-in-from-bottom duration-200">
+      <div className="bg-white rounded-t-3xl sm:rounded-3xl p-5 max-w-md w-full max-h-[90dvh] overflow-y-auto shadow-2xl space-y-4 animate-in slide-in-from-bottom duration-200">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <h2 className="text-lg font-black text-slate-900">Settings</h2>
           <button
@@ -60,7 +62,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* Tab Bar */}
-        <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-2xl text-[11px] font-bold text-slate-600">
+        <div className="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-2xl text-[10px] font-bold text-slate-600">
           {tabs.map((t) => (
             <button
               key={t.id}
@@ -176,6 +178,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         )}
 
         {/* ABOUT TAB */}
+        {tab === 'DATA' && <DatabaseBackupPanel />}
         {tab === 'ABOUT' && (
           <div className="space-y-3">
             {onOpenHowToPlay && (

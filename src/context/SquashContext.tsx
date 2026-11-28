@@ -15,8 +15,8 @@ import type {
   CompetitionFixture,
   Folder,
 } from '../types/squash';
-import { INITIAL_PLAYERS, INITIAL_MATCHES, INITIAL_COMPETITIONS, INITIAL_FOLDERS } from '../data/mockData';
-import { loadFromStorage, arrayOf, isPlayer, isMatch, isCompetition, isFolder, isSettings, isLiveMatch } from '../utils/storage';
+import { loadDatabase, saveDatabase } from '../utils/database';
+import { createBackup, parseBackup, prepareRestoredDatabase } from '../utils/backupUtils';
 import { computePlayerStats } from '../utils/folderUtils';
 import { normalizePlayerName, validatePlayerName } from '../utils/playerNameUtils';
 import confetti from 'canvas-confetti';
@@ -95,61 +95,31 @@ interface SquashContextType {
   }) => Competition;
   setCompetitionStatus: (competitionId: string, status: CompetitionStatus) => void;
   deleteCompetition: (competitionId: string) => void;
+  exportDatabaseBackup: () => string;
+  restoreDatabaseBackup: (contents: string) => void;
 }
 
 const SquashContext = createContext<SquashContextType | undefined>(undefined);
 
-const LOCAL_STORAGE_PLAYERS = 'letty_squash_players_v5';
-const LOCAL_STORAGE_MATCHES = 'letty_squash_matches_v7';
-const LOCAL_STORAGE_SETTINGS = 'letty_squash_settings_v2';
-const LOCAL_STORAGE_COMPETITIONS = 'letty_squash_competitions_v4';
-const LOCAL_STORAGE_ACTIVE_MATCH = 'letty_squash_active_match_v1';
-const LOCAL_STORAGE_FOLDERS = 'letty_squash_folders_v1';
-
-const saveToStorage = (key: string, value: unknown) => {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch (err) {
-    console.warn(`Letty Squash: failed to save "${key}" to localStorage.`, err);
-  }
-};
-
 export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [players, setPlayers] = useState<Player[]>(() =>
-    loadFromStorage(LOCAL_STORAGE_PLAYERS, INITIAL_PLAYERS, arrayOf(isPlayer))
-  );
-
-  const [matches, setMatches] = useState<SquashMatch[]>(() =>
-    loadFromStorage(LOCAL_STORAGE_MATCHES, INITIAL_MATCHES, arrayOf(isMatch))
-  );
-
-  const [competitions, setCompetitions] = useState<Competition[]>(() =>
-    loadFromStorage(LOCAL_STORAGE_COMPETITIONS, INITIAL_COMPETITIONS, arrayOf(isCompetition))
-  );
-
-  const [folders, setFolders] = useState<Folder[]>(() =>
-    loadFromStorage(LOCAL_STORAGE_FOLDERS, INITIAL_FOLDERS, arrayOf(isFolder))
-  );
+  const [initialDatabase] = useState(loadDatabase);
+  const [players, setPlayers] = useState<Player[]>(initialDatabase.players);
+  const [matches, setMatches] = useState<SquashMatch[]>(initialDatabase.matches);
+  const [competitions, setCompetitions] = useState<Competition[]>(initialDatabase.competitions);
+  const [folders, setFolders] = useState<Folder[]>(initialDatabase.folders);
 
   // Dynamically compute player W/L statistics based on actual matches in the log
   const computedPlayers = React.useMemo(() => {
     return computePlayerStats(players, matches);
   }, [players, matches]);
 
-  const [settings, setSettings] = useState<AppSettings>(() =>
-    loadFromStorage(LOCAL_STORAGE_SETTINGS, {
-      showMascotTips: true,
-      quickMatchFormat: 'BEST_OF_3' as MatchFormat,
-      quickMatchTargetPoints: 11,
-      quickMatchTwoPointGap: true,
-    }, isSettings)
-  );
+  const [settings, setSettings] = useState<AppSettings>(initialDatabase.settings);
 
   // Persisted so an in-progress match (and its point-by-point log) survives a page
   // reload/tab crash instead of being silently lost — previously this was purely
   // in-memory state.
   const [activeMatchState, setRawActiveMatchState] = useState<LiveMatchState | null>(() => {
-    const saved = loadFromStorage<LiveMatchState | null>(LOCAL_STORAGE_ACTIVE_MATCH, null, isLiveMatch);
+    const saved = initialDatabase.activeMatchState;
     return saved ? syncMatchClock(saved, Date.now()) : null;
   });
   const setActiveMatchState = React.useCallback((action: LiveMatchUpdate) => {
@@ -158,28 +128,25 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   useEffect(() => {
-    saveToStorage(LOCAL_STORAGE_PLAYERS, players);
-  }, [players]);
+    try { saveDatabase({ players, matches, competitions, folders, settings, activeMatchState }); }
+    catch (error) { console.warn('Letty Squash: failed to save database.', error); }
+  }, [players, matches, competitions, folders, settings, activeMatchState]);
 
-  useEffect(() => {
-    saveToStorage(LOCAL_STORAGE_MATCHES, matches);
-  }, [matches]);
-
-  useEffect(() => {
-    saveToStorage(LOCAL_STORAGE_COMPETITIONS, competitions);
-  }, [competitions]);
-
-  useEffect(() => {
-    saveToStorage(LOCAL_STORAGE_FOLDERS, folders);
-  }, [folders]);
-
-  useEffect(() => {
-    saveToStorage(LOCAL_STORAGE_ACTIVE_MATCH, activeMatchState);
-  }, [activeMatchState]);
-
-  useEffect(() => {
-    saveToStorage(LOCAL_STORAGE_SETTINGS, settings);
-  }, [settings]);
+  const exportDatabaseBackup = () => createBackup({ players, matches, competitions, folders, settings, activeMatchState });
+  const restoreDatabaseBackup = (contents: string) => {
+    const restored = prepareRestoredDatabase(parseBackup(contents).data);
+    // Commit one complete snapshot before touching live React state. Storage failure
+    // leaves both the previous database and the current screen unchanged.
+    try { saveDatabase(restored); }
+    catch { throw new Error('Could not save the restored database. Storage may be full or blocked. Nothing was changed.'); }
+    previousGames.current = restored.activeMatchState?.match.games.length ?? 0;
+    setPlayers(restored.players);
+    setMatches(restored.matches);
+    setCompetitions(restored.competitions);
+    setFolders(restored.folders);
+    setSettings(restored.settings);
+    setRawActiveMatchState(restored.activeMatchState);
+  };
 
   const previousGames = React.useRef(activeMatchState?.match.games.length ?? 0);
   useEffect(() => {
@@ -540,6 +507,8 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         addCompetition,
         setCompetitionStatus,
         deleteCompetition,
+        exportDatabaseBackup,
+        restoreDatabaseBackup,
       }}
     >
       {children}

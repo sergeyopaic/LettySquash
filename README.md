@@ -30,6 +30,9 @@ and share a result card when it's over. Letty the otter keeps you company.
 - **Built-in guides** — how to play squash and how to use the app.
 - **Works offline** — everything is stored in the browser, with no account and no
   server.
+- **Database backups** — Settings → Data exports players, history, competitions,
+  settings and the active match to JSON. Restore previews the file and asks before
+  replacing this device's data; a restored match starts paused.
 
 | Match photo styles | History | Players |
 | --- | --- | --- |

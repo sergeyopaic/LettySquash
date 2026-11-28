@@ -88,7 +88,7 @@ test('game win, two-minute interval, match win and saved history', async ({ page
   for (let i = 0; i < 11; i++) await page.getByTestId('score-player-1').click();
   await expect(page.getByText(/Match Victory|Match Won|Match Winner/i).first()).toBeVisible();
   await page.getByRole('button', { name: 'Save Match & Exit to Home', exact: true }).click();
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('letty_squash_matches_v7')!));
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('letty_squash_database_v1')!).data.matches);
   expect(saved[0].id).toBe('audit-match');
   expect(saved[0].games).toHaveLength(2);
   expect(saved[0].pointLog).toHaveLength(22);
@@ -106,7 +106,7 @@ test('recovers elapsed time after suspended callbacks, focus and reload', async 
   await page.reload();
   await page.getByRole('button', { name: /Resume Match/i }).click();
   await expect(page.getByRole('timer', { name: 'Game time' })).toHaveText('07:00');
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('letty_squash_active_match_v1')!));
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('letty_squash_database_v1')!).data.activeMatchState);
   expect(saved.match.totalDurationSeconds).toBe(420);
 });
 
@@ -132,7 +132,7 @@ test('another tab cannot overwrite the match and can resume fresh data after the
   await expect(second.getByText('Letty is open in another tab', { exact: true })).toBeVisible();
   await expect(second.getByTestId('score-player-1')).toHaveCount(0);
   await page.getByTestId('score-player-1').click();
-  const saved = await second.evaluate(() => JSON.parse(localStorage.getItem('letty_squash_active_match_v1')!));
+  const saved = await second.evaluate(() => JSON.parse(localStorage.getItem('letty_squash_database_v1')!).data.activeMatchState);
   expect(saved.p1CurrentScore).toBe(2);
   await second.getByRole('button', { name: 'Check again' }).click();
   await expect(second.getByText('Letty is open in another tab', { exact: true })).toBeVisible();
@@ -141,7 +141,7 @@ test('another tab cannot overwrite the match and can resume fresh data after the
   await second.getByRole('button', { name: /Resume Match/i }).click();
   await expect(second.getByTestId('score-player-1')).toContainText('2');
   await second.getByTestId('score-player-2').click();
-  const resumed = await second.evaluate(() => JSON.parse(localStorage.getItem('letty_squash_active_match_v1')!));
+  const resumed = await second.evaluate(() => JSON.parse(localStorage.getItem('letty_squash_database_v1')!).data.activeMatchState);
   expect(resumed.p1CurrentScore).toBe(2);
   expect(resumed.p2CurrentScore).toBe(1);
 });
