@@ -124,3 +124,24 @@ test('manual pause excludes time spent with suspended callbacks', async ({ page 
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(page.getByRole('timer', { name: 'Game time' })).toHaveText('00:33');
 });
+
+test('another tab cannot overwrite the match and can resume fresh data after the owner closes', async ({ page, context }) => {
+  await page.getByTestId('score-player-1').click();
+  const second = await context.newPage();
+  await second.goto('/');
+  await expect(second.getByText('Letty is open in another tab', { exact: true })).toBeVisible();
+  await expect(second.getByTestId('score-player-1')).toHaveCount(0);
+  await page.getByTestId('score-player-1').click();
+  const saved = await second.evaluate(() => JSON.parse(localStorage.getItem('letty_squash_active_match_v1')!));
+  expect(saved.p1CurrentScore).toBe(2);
+  await second.getByRole('button', { name: 'Check again' }).click();
+  await expect(second.getByText('Letty is open in another tab', { exact: true })).toBeVisible();
+  await page.close();
+  await second.getByRole('button', { name: 'Check again' }).click();
+  await second.getByRole('button', { name: /Resume Match/i }).click();
+  await expect(second.getByTestId('score-player-1')).toContainText('2');
+  await second.getByTestId('score-player-2').click();
+  const resumed = await second.evaluate(() => JSON.parse(localStorage.getItem('letty_squash_active_match_v1')!));
+  expect(resumed.p1CurrentScore).toBe(2);
+  expect(resumed.p2CurrentScore).toBe(1);
+});

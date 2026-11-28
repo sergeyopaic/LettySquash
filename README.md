@@ -75,3 +75,5 @@ Working notes — the audit, the backend plan and the to-do lists — are in
 
 The latest readiness audit and verification results are in
 [the 28 November 2026 audit](docs/notes/AUDIT_2026-11-28.md).
+Follow-up fixes and remaining release checks are tracked in
+[release readiness](docs/notes/RELEASE_READINESS.md).

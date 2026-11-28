@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { stat } from 'node:fs/promises';
 
 test('creates players, applies a jersey palette colour, starts a match and exports a report PNG', async ({ page }, testInfo) => {
   const errors: string[] = [];
@@ -20,15 +21,29 @@ test('creates players, applies a jersey palette colour, starts a match and expor
   await page.getByRole('button', { name: 'Export Match Photo', exact: true }).click();
   const style = page.getByRole('button', { name: 'Export plain navy style', exact: true });
   await expect(style).toBeEnabled();
+  // Keep the generated Blob for content checks: reading Chromium's temporary
+  // download file can fail with EPERM on Windows after reporting completion.
+  await page.evaluate(() => {
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = value => {
+      if (value instanceof Blob && value.type === 'image/png') {
+        (window as Window & { exportedBlob?: Blob }).exportedBlob = value;
+      }
+      return create(value);
+    };
+  });
   const downloadPromise = page.waitForEvent('download');
   await style.click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^match-.*\.png$/);
   expect(await download.failure()).toBeNull();
-  const stream = await download.createReadStream();
-  const chunks: Buffer[] = [];
-  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
-  const png = Buffer.concat(chunks);
+  const filePath = await download.path();
+  const bytes = await page.evaluate(async () => {
+    const blob = (window as Window & { exportedBlob?: Blob }).exportedBlob!;
+    return Array.from(new Uint8Array(await blob.arrayBuffer()));
+  });
+  const png = Buffer.from(bytes);
+  expect((await stat(filePath)).size).toBe(png.length);
   expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
   expect(png.length).toBeGreaterThan(10000);
   await testInfo.attach('exported-report', { body: png, contentType: 'image/png' });
