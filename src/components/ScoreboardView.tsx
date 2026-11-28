@@ -1,3 +1,4 @@
+import { CardKeyboardAction } from './CardKeyboardAction';
 import { ModalOverlay } from './ModalOverlay';
 import React, { useState, useEffect, useRef } from 'react';
 import { useSquash } from '../context/SquashContext';
@@ -870,9 +871,10 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
                     {/* Left Player (Winner) */}
                     <div
                       onClick={() => onSelectPlayerProfile?.(winnerPlayer)}
-                      className="text-left min-w-0 flex-1 flex items-center space-x-1.5 cursor-pointer hover:opacity-80 transition-opacity"
+                      className="relative text-left min-w-0 flex-1 flex items-center space-x-1.5 cursor-pointer hover:opacity-80 transition-opacity" data-card-action
                       title={`View ${winnerPlayer.name}'s profile`}
                     >
+                      <CardKeyboardAction label={`Open profile for ${winnerPlayer.name}`} onActivate={() => onSelectPlayerProfile?.(winnerPlayer)} disabled={!onSelectPlayerProfile} />
                       <span className="font-extrabold text-slate-900 text-xs truncate hover:underline">
                         {winnerPlayer.name}
                       </span>
@@ -886,9 +888,10 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
                     {/* Right Player (Loser) */}
                     <div
                       onClick={() => onSelectPlayerProfile?.(loserPlayer)}
-                      className="text-right min-w-0 flex-1 flex items-center justify-end space-x-1.5 cursor-pointer hover:opacity-80 transition-opacity"
+                      className="relative text-right min-w-0 flex-1 flex items-center justify-end space-x-1.5 cursor-pointer hover:opacity-80 transition-opacity" data-card-action
                       title={`View ${loserPlayer.name}'s profile`}
                     >
+                      <CardKeyboardAction label={`Open profile for ${loserPlayer.name}`} onActivate={() => onSelectPlayerProfile?.(loserPlayer)} disabled={!onSelectPlayerProfile} />
                       <span className="font-bold text-slate-500 text-xs truncate hover:underline">
                         {loserPlayer.name}
                       </span>

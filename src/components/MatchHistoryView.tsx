@@ -1,3 +1,4 @@
+import { CardKeyboardAction } from './CardKeyboardAction';
 import React, { useState } from 'react';
 import { useSquash } from '../context/SquashContext';
 import { Clock, Trash2, Trophy, Calendar, Check, ImageDown } from 'lucide-react';
@@ -115,8 +116,9 @@ export const MatchHistoryView: React.FC<MatchHistoryViewProps> = ({
                     <div
                       key={match.id}
                       onClick={() => selectMatchDetail(match.id)}
-                      className={`group ios-card p-3.5 hover:border-slate-300 transition-colors cursor-pointer space-y-2 rounded-2xl border border-slate-200/90 ${modeMeta.accentBorderClass}`}
+                      className={`relative group ios-card p-3.5 hover:border-slate-300 transition-colors cursor-pointer space-y-2 rounded-2xl border border-slate-200/90 ${modeMeta.accentBorderClass}`} data-card-action
                     >
+                      <CardKeyboardAction label={`Open match between ${p1.name} and ${p2.name}`} onActivate={() => selectMatchDetail(match.id)} />
                       <div className="space-y-1 border-b border-slate-100 pb-2">
                         <div className="flex items-center justify-between text-[11px] text-slate-500">
                           <div className="flex items-center space-x-2 min-w-0">

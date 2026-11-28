@@ -1,3 +1,4 @@
+import { CardKeyboardAction } from './CardKeyboardAction';
 import React from 'react';
 import { useSquash } from '../context/SquashContext';
 import { LettyBanner } from './LettyBanner';
@@ -318,8 +319,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div
                 key={m.id}
                 onClick={() => selectMatchDetail(m.id)}
-                className={`group ios-card rounded-2xl p-3 space-y-2 hover:border-slate-300 transition-colors cursor-pointer ${modeMeta.accentBorderClass}`}
+                className={`relative group ios-card rounded-2xl p-3 space-y-2 hover:border-slate-300 transition-colors cursor-pointer ${modeMeta.accentBorderClass}`} data-card-action
               >
+                <CardKeyboardAction label={`Open match between ${m.player1.name} and ${m.player2.name}`} onActivate={() => selectMatchDetail(m.id)} />
                 {/* Match Mode Pill (one of 7 — Casual/Rated, or the Competition's format) */}
                 <div className="flex items-center justify-between">
                   <span className={`px-2 py-0.5 rounded-lg text-[9px] font-extrabold uppercase tracking-wider ${modeMeta.pillClasses}`}>
@@ -431,8 +433,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div
                 key={player.id}
                 onClick={() => onSelectPlayerProfile(player)}
-                className="group p-3 flex items-center justify-between hover:bg-slate-50/80 transition-colors cursor-pointer"
+                className="relative group p-3 flex items-center justify-between hover:bg-slate-50/80 transition-colors cursor-pointer" data-card-action
               >
+                <CardKeyboardAction label={`Open profile for ${player.name}`} onActivate={() => onSelectPlayerProfile(player)} />
                 <div className="flex items-center space-x-3">
                   <div
                     className="w-10 h-10 rounded-full text-white font-bold flex items-center justify-center text-xs shadow-xs"
@@ -505,8 +508,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {spotlightLeader && (
           <div
             onClick={() => spotlightLeader.playerObj && onSelectPlayerProfile(spotlightLeader.playerObj)}
-            className="group bg-gradient-to-r from-amber-500/10 via-amber-400/5 to-slate-50 p-3 rounded-xl border border-amber-200/80 flex items-center justify-between cursor-pointer hover:border-amber-300 transition-colors"
+            className="relative group bg-gradient-to-r from-amber-500/10 via-amber-400/5 to-slate-50 p-3 rounded-xl border border-amber-200/80 flex items-center justify-between cursor-pointer hover:border-amber-300 transition-colors" data-card-action
           >
+            <CardKeyboardAction label={`Open profile for ${spotlightLeader.playerObj?.name ?? 'leader'}`} onActivate={() => spotlightLeader.playerObj && onSelectPlayerProfile(spotlightLeader.playerObj)} disabled={!spotlightLeader.playerObj} />
             <div className="flex items-center space-x-2.5 min-w-0">
               <span className="text-base flex-shrink-0">{spotlightLeader.icon}</span>
               <div className="min-w-0">

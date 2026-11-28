@@ -1,3 +1,4 @@
+import { CardKeyboardAction } from './CardKeyboardAction';
 import { ModalOverlay } from './ModalOverlay';
 import React from 'react';
 import type { Player } from '../types/squash';
@@ -192,14 +193,20 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                         onSelectMatchDetail(m.id);
                       }
                     }}
-                    className={`p-3 rounded-2xl border flex items-center justify-between transition-colors cursor-pointer ${
+                    className={`relative p-3 rounded-2xl border flex items-center justify-between transition-colors cursor-pointer ${
                       !isDecided
                         ? 'bg-slate-50 border-slate-200 hover:bg-slate-100/80'
                         : isWinner
                         ? 'bg-emerald-50/60 border-emerald-200 hover:bg-emerald-50'
                         : 'bg-rose-50/50 border-rose-200 hover:bg-rose-50'
-                    }`}
+                    }`} data-card-action
                   >
+                    <CardKeyboardAction label={`Open match between ${m.player1.name} and ${m.player2.name}`} onActivate={() => {
+                      if (onSelectMatchDetail) {
+                        onClose();
+                        onSelectMatchDetail(m.id);
+                      }
+                    }} disabled={!onSelectMatchDetail} />
                     <div className="space-y-1 min-w-0 pr-2">
                       <div className="flex items-center space-x-2">
                         <span
