@@ -49,6 +49,21 @@ test('an update cannot reload an active match and preserves data after a safe up
   await page.getByRole('button', { name: /Abandon.*Exit to Home/i }).click();
   await page.getByRole('button', { name: /Yes, Abandon.*Return Home/i }).click();
   await expect(update).toBeEnabled();
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    (window as Window & { restoreStorage?: () => void }).restoreStorage = () => { Storage.prototype.setItem = write; };
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'letty_squash_database_v1') throw new DOMException('Full', 'QuotaExceededError');
+      return write.call(this, key, value);
+    };
+  });
+  await page.getByPlaceholder('Player 1', { exact: true }).fill('Unsaved player');
+  await page.getByRole('button', { name: 'Create "Unsaved player"', exact: true }).click();
+  await expect(update).toBeDisabled();
+  await expect(page.getByText('Save your changes successfully before updating.', { exact: false })).toBeVisible();
+  await page.evaluate(() => (window as Window & { restoreStorage?: () => void }).restoreStorage!());
+  await page.getByRole('button', { name: 'Retry saving' }).click();
+  await expect(update).toBeEnabled();
   const loaded = page.waitForEvent('load');
   await update.click();
   await loaded;
