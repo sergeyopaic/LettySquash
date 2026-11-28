@@ -17,6 +17,9 @@ export function validateBackupData(data: unknown): asserts data is DatabaseSnaps
   if (![data.players, data.matches, data.competitions, data.folders].every(uniqueIds)) {
     throw new Error('This backup contains duplicate records. Nothing was changed.');
   }
+  if (data.activeMatchState && data.matches.some(match => match.id === data.activeMatchState!.match.id)) {
+    throw new Error('This backup contains a duplicate active match. Nothing was changed.');
+  }
   validateRecordValues(data);
   for (const competition of data.competitions) {
     const fixtures = competition.fixtures ?? [];

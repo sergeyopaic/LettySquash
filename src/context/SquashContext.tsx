@@ -1,3 +1,4 @@
+import { hasPlayedDependentFixture } from '../utils/competitionIntegrity';
 import type { StorageLoadIssue } from '../utils/storage';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import type {
@@ -466,7 +467,7 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       pointLog: activeMatchState.pointLog,
     };
 
-    setMatches((prev) => [finalMatch, ...prev]);
+    setMatches((prev) => prev.some(match => match.id === finalMatch.id) ? prev : [finalMatch, ...prev]);
 
     setActiveMatchState(null);
   };
@@ -476,6 +477,17 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const deleteMatch = (matchId: string) => {
+    const competitionId = activeMatchState?.match.competitionId;
+    if (competitionId && matches.find(match => match.id === matchId)?.competitionId === competitionId) {
+      alert('Finish or abandon the active match before changing results in its competition.');
+      return;
+    }
+    const removed = matches.find(match => match.id === matchId);
+    const competition = competitions.find(item => item.id === removed?.competitionId);
+    if (removed && competition && hasPlayedDependentFixture(removed, competition, matches)) {
+      alert('Later rounds already use this result. Remove the dependent results first before deleting this match.');
+      return;
+    }
     setMatches((prev) => prev.filter((m) => m.id !== matchId));
   };
 
