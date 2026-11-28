@@ -5,7 +5,7 @@ import { GAME_BREAK_SECONDS } from '../utils/scoringEngine';
 import { getScoreboardName } from '../utils/playerNameUtils';
 import { getMatchRallyCount } from '../utils/matchUtils';
 import { LettyBanner } from './LettyBanner';
-import { MatchDetailModal } from './MatchDetailModal';
+import { MatchDetailModal } from './DeferredDialogs';
 import type { DecisionType, GameResult, Player } from '../types/squash';
 import {
   FileText,

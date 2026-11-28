@@ -1,7 +1,7 @@
 import { ModalOverlay } from './ModalOverlay';
 import React, { useState } from 'react';
 import { useSquash } from '../context/SquashContext';
-import { COMPETITION_FORMATS, COMPETITION_FORMAT_LABELS } from './NewCompetitionModal';
+import { COMPETITION_FORMATS, COMPETITION_FORMAT_LABELS } from './competitionFormats';
 import { formatMatchDateGroup } from '../utils/dateUtils';
 import { X, Trophy, Users, Archive, RotateCcw, Trash2 } from 'lucide-react';
 import type { CompetitionStatus } from '../types/squash';
