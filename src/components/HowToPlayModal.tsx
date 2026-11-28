@@ -235,11 +235,11 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose,
               <div className="flex items-center justify-between">
                 <h3 className="font-bold text-slate-900 text-sm">Best of 5 / 3 Games & Rest Intervals</h3>
                 <span className="text-[9px] font-bold text-slate-500 bg-slate-200/70 px-2 py-0.5 rounded-md">
-                  90s Rest
+                  2-min Rest
                 </span>
               </div>
               <p className="leading-relaxed text-slate-600">
-                Official matches are played as <strong className="text-slate-900">Best of 5 Games</strong> (first to 3 games) or Best of 3 Games. A standard <strong className="text-slate-900">90-second rest break</strong> is granted between games.
+                Official matches are played as <strong className="text-slate-900">Best of 5 Games</strong> (first to 3 games) or Best of 3 Games. A standard <strong className="text-slate-900">2-minute rest break</strong> is granted between games.
               </p>
             </div>
           </div>

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useSquash } from '../context/SquashContext';
 import type { Handedness, Player } from '../types/squash';
 import { X, UserPlus, Pencil } from 'lucide-react';
+import { MAX_PLAYER_NAME_LENGTH, MAX_NICKNAME_LENGTH, validatePlayerName } from '../utils/playerNameUtils';
 
 interface AddPlayerModalProps {
   isOpen: boolean;
@@ -55,8 +56,9 @@ export const AddPlayerModal: React.FC<AddPlayerModalProps> = ({ isOpen, onClose,
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) {
-      alert('Please enter player name!');
+    const nameError = validatePlayerName(name, nickname);
+    if (nameError) {
+      alert(nameError);
       return;
     }
     const options = {
@@ -104,11 +106,13 @@ export const AddPlayerModal: React.FC<AddPlayerModalProps> = ({ isOpen, onClose,
               type="text"
               placeholder="e.g. Liam Walker"
               value={name}
+              maxLength={MAX_PLAYER_NAME_LENGTH}
               onChange={(e) => setName(e.target.value)}
               className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-900"
               autoFocus
               required
             />
+            <p className="text-[10px] text-slate-500">Up to {MAX_PLAYER_NAME_LENGTH} characters. Full name appears in profiles and history.</p>
           </div>
 
           <div className="space-y-1">
@@ -117,9 +121,11 @@ export const AddPlayerModal: React.FC<AddPlayerModalProps> = ({ isOpen, onClose,
               type="text"
               placeholder="e.g. Squashinator"
               value={nickname}
+              maxLength={MAX_NICKNAME_LENGTH}
               onChange={(e) => setNickname(e.target.value)}
               className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-900"
             />
+            <p className="text-[10px] text-slate-500">Shown on the scoreboard. Otherwise your first name is used. Up to {MAX_NICKNAME_LENGTH} characters.</p>
           </div>
 
           {/* Handedness */}

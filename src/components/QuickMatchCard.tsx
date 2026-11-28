@@ -3,6 +3,7 @@ import { useSquash } from '../context/SquashContext';
 import type { MatchFormat, Player, ServeSide } from '../types/squash';
 import { Search, Plus, Minus, X, ChevronDown, Play, Settings as SettingsIcon } from 'lucide-react';
 import { SquashBallIcon } from './DashboardView';
+import { MAX_PLAYER_NAME_LENGTH } from '../utils/playerNameUtils';
 
 interface MatchStarterFormProps {
   onStart: () => void;
@@ -77,6 +78,7 @@ const ColorSwatchButton: React.FC<{ color: string; onChange: (c: string) => void
               <button
                 key={c}
                 type="button"
+                aria-label={`Jersey color ${c}`}
                 onClick={() => {
                   onChange(c);
                   setOpen(false);
@@ -243,6 +245,7 @@ const MatchPlayerSlot: React.FC<{
           // registers before the dropdown unmounts out from under it.
           onBlur={() => setTimeout(() => setIsFocused(false), 150)}
           placeholder={label}
+          maxLength={MAX_PLAYER_NAME_LENGTH}
           className="w-full pl-8 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-900"
         />
       </div>

@@ -1,0 +1,30 @@
+import { test, expect } from '@playwright/test';
+
+test('creates players, applies a jersey palette colour, starts a match and exports a report PNG', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/');
+  await page.getByPlaceholder('Player 1', { exact: true }).fill('Audit Alice');
+  await page.getByRole('button', { name: 'Create "Audit Alice"', exact: true }).click();
+  await page.getByPlaceholder('Player 2', { exact: true }).fill('Audit Bob');
+  await page.getByRole('button', { name: 'Create "Audit Bob"', exact: true }).click();
+  await page.getByTitle('Jersey color for this match').first().click();
+  await page.getByRole('button', { name: 'Jersey color #EF4444', exact: true }).click();
+  await page.getByRole('button', { name: /Best of 3.*PARS-11/ }).click();
+  await page.getByRole('button', { name: /Single Game.*One game decides it/ }).click();
+  await page.getByRole('button', { name: 'Start Refereeing', exact: true }).click();
+  const card = page.getByTestId('score-player-1');
+  await expect(card.locator('[style]').first()).toHaveCSS('background-color', 'rgb(239, 68, 68)');
+  for (let i = 0; i < 11; i++) await card.click();
+  await page.getByRole('button', { name: 'View Detailed Match Report', exact: true }).click();
+  await page.getByRole('button', { name: 'Export Match Photo', exact: true }).click();
+  const style = page.getByRole('button', { name: 'Export plain navy style', exact: true });
+  await expect(style).toBeEnabled();
+  const downloadPromise = page.waitForEvent('download');
+  await style.click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^match-.*\.png$/);
+  expect(await download.failure()).toBeNull();
+  await download.saveAs('test-results/exported-report.png');
+  expect(errors).toEqual([]);
+});

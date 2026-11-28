@@ -148,6 +148,7 @@ export const ExportPhotoPickerModal: React.FC<ExportPhotoPickerModalProps> = ({
           {mascotIds.map((url, i) => (
             <button
               key={url}
+              aria-label={`Export mascot style ${i + 1}`}
               onClick={() => handlePick(url)}
               disabled={!previews[i] || isBusy}
               className="relative aspect-[2/3] rounded-2xl overflow-hidden border-2 border-slate-200 hover:border-amber-400 transition-colors disabled:cursor-wait bg-slate-100"
@@ -173,6 +174,7 @@ export const ExportPhotoPickerModal: React.FC<ExportPhotoPickerModalProps> = ({
         <div>
           <button
             onClick={() => handlePick(EXPORT_NAVY_TEMPLATE_ID)}
+            aria-label="Export plain navy style"
             disabled={!previews[navyIndex] || isBusy}
             className="relative w-full aspect-[842/680] rounded-2xl overflow-hidden border-2 border-slate-200 hover:border-amber-400 transition-colors disabled:cursor-wait bg-slate-100"
           >

@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSquash } from '../context/SquashContext';
+import { GAME_BREAK_SECONDS } from '../utils/scoringEngine';
+import { getScoreboardName } from '../utils/playerNameUtils';
 import { LettyBanner } from './LettyBanner';
 import { MatchDetailModal } from './MatchDetailModal';
 import type { DecisionType, GameResult, Player } from '../types/squash';
@@ -90,16 +92,19 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
     isGameWonModalOpen,
     isGameBreakActive,
     isGameBreakPaused,
-    gameBreakTimerSeconds = 90,
+    gameBreakTimerSeconds = GAME_BREAK_SECONDS,
     lastGameWon,
     lastRallyLog,
   } = activeMatchState;
 
   const isP1Serving = currentServerId === match.player1.id;
+  const p1ScoreboardName = getScoreboardName(match.player1);
+  const p2ScoreboardName = getScoreboardName(match.player2);
   const isMatchCompleted = match.status === 'COMPLETED' && Boolean(match.winnerId);
   // What a game/match reset actually lands on — the handicap head start, if this match has
   // one, not always literally "0-0". Used in the destructive-action confirm dialog so it
   // doesn't promise a score the reset won't actually produce.
+  const canScore = match.status === 'IN_PROGRESS' && !isGameWonModalOpen && !isGameBreakActive;
   const resetScoreLabel = `${match.p1HandicapStart ?? 0}-${match.p2HandicapStart ?? 0}`;
   const matchWinnerName = match.winnerId === match.player1.id ? match.player1.name : match.player2.name;
 
@@ -153,8 +158,10 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
   const executeConfirmedAction = () => {
     if (confirmActionType === 'RESET_GAME') {
       resetCurrentGame();
+      setUndoToast(null);
     } else if (confirmActionType === 'RESET_MATCH') {
       resetWholeMatch();
+      setUndoToast(null);
     } else if (confirmActionType === 'ABANDON_MATCH') {
       const competitionId = match.competitionId;
       cancelActiveMatch();
@@ -181,31 +188,21 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
     const gameBallThreshold = match.targetPoints - 1;
     const requiresTwoPointGap = match.twoPointGap ?? true;
 
-    if (requiresTwoPointGap) {
-      if (p1CurrentScore >= gameBallThreshold && p2CurrentScore >= gameBallThreshold) {
-        return '🔥 Tie-break! Win by 2 points!';
-      }
-      if (p1CurrentScore >= gameBallThreshold && p1CurrentScore - p2CurrentScore === 1) {
-        return `⚡ Game ball for ${match.player1.name}!`;
-      }
-      if (p2CurrentScore >= gameBallThreshold && p2CurrentScore - p1CurrentScore === 1) {
-        return `⚡ Game ball for ${match.player2.name}!`;
-      }
-    } else {
-      // No two-point-gap rule: hitting the target wins the game outright, so sitting one
-      // point below it is already game ball regardless of how far behind the opponent is.
-      if (p1CurrentScore === gameBallThreshold && p2CurrentScore === gameBallThreshold) {
-        return '🔥 Match point both ways — next rally wins the game!';
-      }
-      if (p1CurrentScore === gameBallThreshold) {
-        return `⚡ Game ball for ${match.player1.name}!`;
-      }
-      if (p2CurrentScore === gameBallThreshold) {
-        return `⚡ Game ball for ${match.player2.name}!`;
-      }
+    const gameBallPlayer = (p1CurrentScore >= gameBallThreshold && (!requiresTwoPointGap || p1CurrentScore > p2CurrentScore))
+      ? match.player1 : (p2CurrentScore >= gameBallThreshold && (!requiresTwoPointGap || p2CurrentScore > p1CurrentScore)) ? match.player2 : null;
+    if (!requiresTwoPointGap && p1CurrentScore === gameBallThreshold && p2CurrentScore === gameBallThreshold) {
+      return '🔥 Game ball both ways — next rally wins the game!';
+    }
+    if (gameBallPlayer) {
+      const needed = match.matchFormat === 'BEST_OF_5' ? 3 : match.matchFormat === 'BEST_OF_3' ? 2 : 1;
+      const gamesWon = gameBallPlayer.id === match.player1.id ? match.p1GamesWon : match.p2GamesWon;
+      return `⚡ ${gamesWon === needed - 1 ? 'Match ball' : 'Game ball'} for ${getScoreboardName(gameBallPlayer)}!`;
+    }
+    if (requiresTwoPointGap && p1CurrentScore >= gameBallThreshold && p2CurrentScore >= gameBallThreshold) {
+      return '🔥 Tie-break! Win by 2 points!';
     }
 
-    const serverName = isP1Serving ? match.player1.name : match.player2.name;
+    const serverName = isP1Serving ? p1ScoreboardName : p2ScoreboardName;
     const sideName = currentServeSide === 'L' ? 'Left' : 'Right';
     return `${serverName} serving from ${sideName} box.`;
   };
@@ -319,8 +316,8 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
       />
 
       {/* Rally Log Ticker (Shows exact rally outcome, score, and service transition) */}
-      <div className="bg-slate-900 text-white p-2 px-3 rounded-2xl flex items-center justify-between shadow-xs border border-slate-800 text-xs font-semibold">
-        <div className="flex items-center space-x-1.5 min-w-0">
+      <div data-testid="rally-log" className="bg-slate-900 text-white p-2 px-3 rounded-2xl flex flex-wrap items-center justify-between gap-2 shadow-xs border border-slate-800 text-xs font-semibold">
+        <div className="flex items-center gap-1.5 min-w-0 flex-1 basis-40">
           <span className="text-[9px] font-black uppercase text-amber-400 tracking-wider bg-amber-400/10 px-1.5 py-0.5 rounded-md flex-shrink-0">
             RALLY LOG
           </span>
@@ -335,7 +332,10 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
 
         {lastRallyLog && (
           <span
-            className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md flex-shrink-0 ml-2 ${
+            data-testid="rally-outcome"
+            role="status"
+            aria-live="polite"
+            className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md flex-shrink-0 whitespace-nowrap ${
               lastRallyLog.isHandout
                 ? 'bg-rose-500 text-white shadow-2xs font-extrabold animate-pulse'
                 : 'bg-emerald-500 text-white font-extrabold'
@@ -357,7 +357,16 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
       <div className="grid grid-cols-2 gap-3">
         {/* Player 1 Card */}
         <div
-          onClick={() => match.status === 'IN_PROGRESS' && recordPoint(match.player1.id)}
+          role="button"
+          tabIndex={canScore ? 0 : -1}
+          aria-label={`Point to ${match.player1.name}`}
+          aria-disabled={!canScore}
+          data-testid="score-player-1"
+          onKeyDown={event => {
+            if (event.target !== event.currentTarget) return;
+            if (canScore && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); recordPoint(match.player1.id); }
+          }}
+          onClick={() => canScore && recordPoint(match.player1.id)}
           className={`rounded-3xl p-3.5 py-6 flex flex-col justify-between items-center text-center relative overflow-hidden transition-all duration-150 cursor-pointer ${
             isP1Serving
               ? 'bg-gradient-to-br from-white via-amber-50/70 to-blue-50/50 ring-2 ring-amber-400 shadow-xl shadow-amber-500/10'
@@ -389,7 +398,7 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
             >
               {match.player1.name.charAt(0)}
             </div>
-            <h3 className="font-bold text-slate-900 text-xs line-clamp-1 mt-1">{match.player1.name}</h3>
+            <h3 title={match.player1.name} data-testid="score-name-1" className="font-black text-slate-900 text-lg leading-tight line-clamp-2 break-words max-w-full min-h-[2.5em] mt-1">{p1ScoreboardName}</h3>
           </div>
 
           {/* GIANT SCORE NUMBER — the Appeal button used to live right here, cramping
@@ -404,7 +413,16 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
 
         {/* Player 2 Card */}
         <div
-          onClick={() => match.status === 'IN_PROGRESS' && recordPoint(match.player2.id)}
+          role="button"
+          tabIndex={canScore ? 0 : -1}
+          aria-label={`Point to ${match.player2.name}`}
+          aria-disabled={!canScore}
+          data-testid="score-player-2"
+          onKeyDown={event => {
+            if (event.target !== event.currentTarget) return;
+            if (canScore && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); recordPoint(match.player2.id); }
+          }}
+          onClick={() => canScore && recordPoint(match.player2.id)}
           className={`rounded-3xl p-3.5 py-6 flex flex-col justify-between items-center text-center relative overflow-hidden transition-all duration-150 cursor-pointer ${
             !isP1Serving
               ? 'bg-gradient-to-br from-white via-amber-50/70 to-blue-50/50 ring-2 ring-amber-400 shadow-xl shadow-amber-500/10'
@@ -436,7 +454,7 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
             >
               {match.player2.name.charAt(0)}
             </div>
-            <h3 className="font-bold text-slate-900 text-xs line-clamp-1 mt-1">{match.player2.name}</h3>
+            <h3 title={match.player2.name} data-testid="score-name-2" className="font-black text-slate-900 text-lg leading-tight line-clamp-2 break-words max-w-full min-h-[2.5em] mt-1">{p2ScoreboardName}</h3>
           </div>
 
           {/* GIANT SCORE NUMBER */}
@@ -475,15 +493,14 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
           too easy to hit by accident and would silently save the match as COMPLETED
           mid-game. Save & Exit only appears once the match has genuinely finished. */}
       <div className="ios-glass-card rounded-2xl p-2.5 space-y-2 shadow-xs relative">
-        {/* absolute + bottom-full so this floats above the card instead of sitting in
-            normal flow — a toast that pushed the Undo button down would make a second,
-            immediate tap (undoing two things back-to-back) land on the wrong spot. */}
-        {undoToast && (
-          <div className="absolute bottom-full left-0 right-0 mb-2 flex items-center justify-center space-x-1.5 text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl py-1.5 shadow-md animate-in fade-in slide-in-from-bottom-1 duration-200 pointer-events-none">
-            <RotateCcw className="w-3 h-3" />
-            <span>{undoToast}</span>
-          </div>
-        )}
+        <div role="status" aria-live="polite" className="min-h-7 flex items-center justify-center">
+          {undoToast && (
+            <div className="flex items-center justify-center gap-1.5 text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl py-1 px-2 pointer-events-none">
+              <RotateCcw className="w-3 h-3" />
+              <span>{undoToast}</span>
+            </div>
+          )}
+        </div>
 
         {/* One universal Undo — covers points, STROKE calls (a point under the hood),
             LET/NO LET calls, and game/match completions, all through the same history
@@ -632,8 +649,8 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
               >
                 <XCircle className="w-5 h-5 text-rose-600 flex-shrink-0" />
                 <div>
-                  <p className="font-bold text-xs text-rose-950">NO LET (Denied)</p>
-                  <p className="text-[10px] text-rose-800">No interference or player declined shot</p>
+                  <p className="font-bold text-xs text-rose-950">NO LET (Point to Opponent)</p>
+                  <p className="text-[10px] text-rose-800">Appeal denied: point to the opponent</p>
                 </div>
               </button>
             </div>
@@ -680,7 +697,7 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
             </div>
 
             <p className="text-xs text-slate-600 leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-100">
-              Great play! Tap below to start the official 90-second WSF rest break before Game {currentGameIndex}.
+              Great play! Tap below to start the official 2-minute WSF rest break before Game {currentGameIndex}.
             </p>
 
             <div className="space-y-2">
@@ -688,7 +705,7 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
                 onClick={proceedToGameBreak}
                 className="w-full py-3.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-sm rounded-2xl shadow-md flex items-center justify-center space-x-2 transition-transform active:scale-98"
               >
-                <span>Proceed to 90s Rest Break</span>
+                <span>Proceed to 2-minute Rest Break</span>
                 <ChevronRight className="w-4 h-4 stroke-[3]" />
               </button>
 
@@ -710,7 +727,7 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
             {/* Minimal Header */}
             <div>
               <span className="text-[10px] font-bold uppercase tracking-widest text-blue-900 bg-blue-100 px-2.5 py-0.5 rounded-full inline-block">
-                WSF Rest Break • 90 Seconds
+                WSF Rest Break • 2 Minutes
               </span>
               <h3 className="text-base font-black text-slate-900 mt-1">Between-Games Interval</h3>
               {lastGameWon && (
@@ -743,7 +760,7 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
                   }`}
                   strokeWidth="11"
                   strokeDasharray={427.25}
-                  strokeDashoffset={427.25 * (1 - Math.max(0, gameBreakTimerSeconds) / 90)}
+                  strokeDashoffset={427.25 * (1 - Math.min(1, Math.max(0, gameBreakTimerSeconds) / GAME_BREAK_SECONDS))}
                   strokeLinecap="round"
                   stroke="currentColor"
                   fill="transparent"

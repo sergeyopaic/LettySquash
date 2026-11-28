@@ -65,8 +65,13 @@ Then open the address Vite prints (http://localhost:5173 by default).
 | `npm run build` | Type-check and build to `dist/` |
 | `npm run preview` | Serve the production build locally |
 | `npm run lint` | Run Oxlint |
+| `npm test` | Run scoring, storage, names and tournament regression tests |
+| `npm run test:e2e` | Build and test the app in Chromium (install with `npx playwright install chromium` first) |
 
 ## Project notes
 
 Working notes — the audit, the backend plan and the to-do lists — are in
 [docs/notes/](docs/notes/). Most of them are in Russian.
+
+The latest readiness audit and verification results are in
+[the 28 November 2026 audit](docs/notes/AUDIT_2026-11-28.md).

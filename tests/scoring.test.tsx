@@ -1,0 +1,210 @@
+import React from 'react';
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SquashProvider, useSquash } from '../src/context/SquashContext';
+import type { MatchFormat } from '../src/types/squash';
+
+vi.mock('canvas-confetti', () => ({ default: vi.fn() }));
+const wrapper = ({ children }: { children: React.ReactNode }) => <SquashProvider>{children}</SquashProvider>;
+beforeEach(() => { localStorage.clear(); vi.useFakeTimers(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+function setup(format: MatchFormat = 'BEST_OF_3', target = 11, gap = true, handicap = 0) {
+  const hook = renderHook(() => useSquash(), { wrapper });
+  const [p1, p2] = hook.result.current.players;
+  act(() => hook.result.current.startMatch(p1.id, p2.id, format, 'FRIENDLY', p2.id, 'L', false, undefined, target, undefined, gap, '#EF4444', '#10B981', handicap));
+  const point = (id = p1.id, n = 1) => { for (let i = 0; i < n; i++) act(() => hook.result.current.recordPoint(id)); };
+  const state = () => hook.result.current.activeMatchState!;
+  return { ...hook, p1, p2, point, state };
+}
+
+describe('live squash scoring', () => {
+  it('changes server on hand-out and alternates boxes on retained serve', () => {
+    const { p1, point, state } = setup();
+    point();
+    expect(state()).toMatchObject({ p1CurrentScore: 1, currentServerId: p1.id, currentServeSide: 'R', isHandout: true });
+    point();
+    expect(state()).toMatchObject({ p1CurrentScore: 2, currentServeSide: 'L', isHandout: false });
+  });
+  it.each([11, 15])('requires two clear points at PAR %i', (target) => {
+    const { p1, p2, point, state } = setup('SINGLE_GAME', target);
+    for (let i = 0; i < target; i++) { point(p1.id); point(p2.id); }
+    expect(state().match.status).toBe('IN_PROGRESS');
+    point(); expect(state().match.status).toBe('IN_PROGRESS');
+    point(); expect(state().match.winnerId).toBe(p1.id);
+    expect(state().match.games[0].p1Score).toBe(target + 2);
+  });
+  it('supports sudden death', () => {
+    const { p1, p2, point, state } = setup('SINGLE_GAME', 11, false);
+    for (let i = 0; i < 10; i++) { point(p1.id); point(p2.id); }
+    point(); expect(state().match.winnerId).toBe(p1.id);
+  });
+  it.each(['YES_LET', 'STROKE', 'NO_LET'] as const)('%s applies the correct score and undoes atomically', (decision) => {
+    const { result, p1, p2, state } = setup();
+    const before = structuredClone(state());
+    act(() => result.current.recordDecision(p1.id, decision));
+    expect(state().p1CurrentScore).toBe(decision === 'STROKE' ? 1 : 0);
+    expect(state().p2CurrentScore).toBe(decision === 'NO_LET' ? 1 : 0);
+    expect(state().match.decisions).toHaveLength(1);
+    expect(state().currentServerId).toBe(decision === 'STROKE' ? p1.id : p2.id);
+    if (decision === 'YES_LET') expect(state().currentServeSide).toBe('L');
+    act(() => result.current.undoLastAction());
+    expect(state().p1CurrentScore).toBe(before.p1CurrentScore);
+    expect(state().p2CurrentScore).toBe(before.p2CurrentScore);
+    expect(state().currentServeSide).toBe(before.currentServeSide);
+    expect(state().match.decisions).toHaveLength(0);
+    expect(state().pointLog).toHaveLength(0);
+  });
+  it.each(['BEST_OF_3', 'BEST_OF_5', 'SINGLE_GAME'] as const)('finishes %s at the correct game count', (format) => {
+    const { result, p1, point, state } = setup(format);
+    const needed = format === 'BEST_OF_5' ? 3 : format === 'BEST_OF_3' ? 2 : 1;
+    for (let i = 0; i < needed; i++) {
+      point(p1.id, 11);
+      if (i < needed - 1) act(() => result.current.skipGameBreak());
+    }
+    expect(state().match.games).toHaveLength(needed);
+    expect(state().match.winnerId).toBe(p1.id);
+    expect(state().isTimerRunning).toBe(false);
+    act(() => result.current.undoLastAction());
+    expect(state().match.status).toBe('IN_PROGRESS');
+    expect(state().match.games).toHaveLength(needed - 1);
+    expect(state().p1CurrentScore).toBe(10);
+    point(); expect(state().match.games).toHaveLength(needed);
+  });
+  it('rejects points during intervals and after completion', () => {
+    const { result, p1, point, state } = setup();
+    point(p1.id, 11);
+    const before = structuredClone(state());
+    point(); expect(state()).toEqual(before);
+    act(() => result.current.proceedToGameBreak());
+    point(); expect(state().pointLog).toHaveLength(11);
+    act(() => result.current.skipGameBreak());
+    point(p1.id, 11);
+    const completed = structuredClone(state());
+    point(); expect(state()).toEqual(completed);
+  });
+  it('does not lose two actions in one React batch', () => {
+    const { result, p1, state } = setup();
+    act(() => { result.current.recordPoint(p1.id); result.current.recordDecision(p1.id, 'STROKE'); });
+    expect(state().p1CurrentScore).toBe(2);
+    expect(state().pointLog).toHaveLength(2);
+    expect(state().match.decisions).toHaveLength(1);
+  });
+  it('resets only the current game, including its appeals, undo history, timer and rally banner', () => {
+    const { result, p1, p2, point, state } = setup();
+    point(p1.id, 11);
+    act(() => result.current.skipGameBreak());
+    act(() => vi.advanceTimersByTime(4000));
+    point(p2.id, 2);
+    act(() => result.current.recordDecision(p2.id, 'YES_LET'));
+    act(() => result.current.resetCurrentGame());
+    expect(state()).toMatchObject({ currentGameIndex: 2, p1CurrentScore: 0, p2CurrentScore: 0, currentServerId: p1.id, timerSeconds: 0, lastRallyLog: null, isTimerRunning: true });
+    expect(state().match.games).toHaveLength(1);
+    expect(state().match.decisions).toHaveLength(0);
+    expect(state().pointLog).toHaveLength(11);
+    expect(state().history).toHaveLength(11);
+  });
+  it('restarts the whole match with the original server, side and handicap', () => {
+    const { result, p2, point, state } = setup('BEST_OF_3', 11, true, 3);
+    point(undefined, 8);
+    act(() => result.current.proceedToGameBreak());
+    act(() => result.current.toggleGameBreakPause());
+    act(() => result.current.resetWholeMatch());
+    expect(state()).toMatchObject({ currentGameIndex: 1, p1CurrentScore: 3, p2CurrentScore: 0, currentServerId: p2.id, currentServeSide: 'L', isTimerRunning: true, isGameBreakPaused: false, lastRallyLog: null });
+    expect(state().match).toMatchObject({ games: [], decisions: [], totalDurationSeconds: 0, status: 'IN_PROGRESS' });
+    expect(state().history).toEqual([]);
+    act(() => vi.advanceTimersByTime(2000));
+    expect(state().timerSeconds).toBe(2);
+  });
+  it('measures each game separately and restores the game clock on undo', () => {
+    const { result, point, state } = setup();
+    act(() => vi.advanceTimersByTime(5000));
+    point(undefined, 11);
+    expect(state().match.games[0].durationSeconds).toBe(5);
+    expect(state().timerSeconds).toBe(0);
+    act(() => result.current.undoLastAction());
+    expect(state().timerSeconds).toBe(5);
+    point();
+    act(() => result.current.skipGameBreak());
+    act(() => vi.advanceTimersByTime(3000));
+    point(undefined, 11);
+    expect(state().match.games[1].durationSeconds).toBe(3);
+    expect(state().match.totalDurationSeconds).toBe(8);
+  });
+  it('persists and restores score, decisions and Undo after reload', () => {
+    const { result, p1, state, unmount } = setup();
+    act(() => result.current.recordDecision(p1.id, 'STROKE'));
+    const saved = JSON.parse(JSON.stringify(state()));
+    unmount();
+    const restored = renderHook(() => useSquash(), { wrapper });
+    expect(restored.result.current.activeMatchState).toEqual(saved);
+    act(() => restored.result.current.undoLastAction());
+    expect(restored.result.current.activeMatchState!.p1CurrentScore).toBe(0);
+  });
+  it('ignores unknown scoring players', () => {
+    const { point, state } = setup();
+    point('unknown'); expect(state().pointLog).toHaveLength(0);
+  });
+  it('keeps jersey overrides local to the match', () => {
+    const { result, p1, state } = setup();
+    expect(state().match.player1.avatarBgColor).toBe('#EF4444');
+    expect(result.current.players.find(p => p.id === p1.id)!.avatarBgColor).toBe(p1.avatarBgColor);
+  });
+  it('runs the full two-minute break, supports pause and extra time, then resumes', () => {
+    const { result, point, state } = setup();
+    point(undefined, 11);
+    act(() => result.current.proceedToGameBreak());
+    expect(state().gameBreakTimerSeconds).toBe(120);
+    act(() => vi.advanceTimersByTime(30000));
+    expect(state().gameBreakTimerSeconds).toBe(90);
+    act(() => result.current.toggleGameBreakPause());
+    act(() => vi.advanceTimersByTime(15000));
+    expect(state().gameBreakTimerSeconds).toBe(90);
+    act(() => result.current.addGameBreakTime());
+    expect(state().gameBreakTimerSeconds).toBe(120);
+    act(() => result.current.toggleGameBreakPause());
+    act(() => vi.advanceTimersByTime(120000));
+    expect(state().isGameBreakActive).toBe(false);
+    expect(state().isTimerRunning).toBe(true);
+    expect(state().match.totalDurationSeconds).toBe(0);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(state().timerSeconds).toBe(1);
+  });
+  it('undoing an ordinary rally preserves elapsed time', () => {
+    const { result, point, state } = setup();
+    point();
+    act(() => vi.advanceTimersByTime(5000));
+    act(() => result.current.undoLastAction());
+    expect(state().timerSeconds).toBe(5);
+    expect(state().match.totalDurationSeconds).toBe(5);
+  });
+  it('reset removes a completed final game and allows playing it again', () => {
+    const { result, point, state } = setup('SINGLE_GAME');
+    point(undefined, 11);
+    act(() => result.current.resetCurrentGame());
+    expect(state().match.games).toEqual([]);
+    expect(state().match.p1GamesWon).toBe(0);
+    expect(state().match.status).toBe('IN_PROGRESS');
+    point(undefined, 11);
+    expect(state().match.games).toHaveLength(1);
+  });
+  it('cannot save an unfinished match as a completed result', () => {
+    const { result, point, state } = setup();
+    point();
+    const previous = result.current.matches.length;
+    act(() => result.current.finishActiveMatch());
+    expect(result.current.matches).toHaveLength(previous);
+    expect(state().match.status).toBe('IN_PROGRESS');
+  });
+  it('creates unique player IDs even within the same millisecond', () => {
+    const { result } = setup();
+    act(() => { result.current.addPlayer('A'); result.current.addPlayer('B'); });
+    expect(new Set(result.current.players.map(p => p.id)).size).toBe(result.current.players.length);
+  });
+  it('rejects overlong names through the shared data API too', () => {
+    const { result, p1 } = setup();
+    expect(() => result.current.addPlayer('A'.repeat(41))).toThrow(/40 characters/);
+    expect(() => result.current.updatePlayer(p1.id, { name: 'A'.repeat(41), avatarBgColor: '#000000' })).toThrow(/40 characters/);
+    expect(() => result.current.addPlayer('Alex', { nickname: 'A'.repeat(19) })).toThrow(/18 characters/);
+  });
+});

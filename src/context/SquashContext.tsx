@@ -9,20 +9,18 @@ import type {
   DecisionType,
   Handedness,
   AppSettings,
-  GameWonInfo,
-  RefereeDecision,
   Competition,
   CompetitionFormat,
   CompetitionStatus,
   CompetitionFixture,
-  PointEvent,
   Folder,
-  PointHistoryEntry,
-  DecisionHistoryEntry,
 } from '../types/squash';
 import { INITIAL_PLAYERS, INITIAL_MATCHES, INITIAL_COMPETITIONS, INITIAL_FOLDERS } from '../data/mockData';
+import { loadFromStorage, arrayOf, isPlayer, isMatch, isCompetition, isFolder, isSettings, isLiveMatch } from '../utils/storage';
 import { computePlayerStats } from '../utils/folderUtils';
+import { normalizePlayerName, validatePlayerName } from '../utils/playerNameUtils';
 import confetti from 'canvas-confetti';
+import { applyPoint, applyDecision, applyUndo, resetGame, restartMatch, GAME_BREAK_SECONDS } from '../utils/scoringEngine';
 
 export interface AddPlayerInput {
   nickname?: string;
@@ -107,18 +105,6 @@ const LOCAL_STORAGE_COMPETITIONS = 'letty_squash_competitions_v4';
 const LOCAL_STORAGE_ACTIVE_MATCH = 'letty_squash_active_match_v1';
 const LOCAL_STORAGE_FOLDERS = 'letty_squash_folders_v1';
 
-// Corrupted/manually-edited localStorage (or a browser blocking storage entirely, e.g.
-// strict private-browsing modes) must never crash the app on load — fall back to defaults.
-const loadFromStorage = <T,>(key: string, fallback: T): T => {
-  try {
-    const saved = localStorage.getItem(key);
-    return saved ? JSON.parse(saved) : fallback;
-  } catch (err) {
-    console.warn(`Letty Squash: failed to load "${key}" from localStorage, using defaults.`, err);
-    return fallback;
-  }
-};
-
 const saveToStorage = (key: string, value: unknown) => {
   try {
     localStorage.setItem(key, JSON.stringify(value));
@@ -129,19 +115,19 @@ const saveToStorage = (key: string, value: unknown) => {
 
 export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [players, setPlayers] = useState<Player[]>(() =>
-    loadFromStorage(LOCAL_STORAGE_PLAYERS, INITIAL_PLAYERS)
+    loadFromStorage(LOCAL_STORAGE_PLAYERS, INITIAL_PLAYERS, arrayOf(isPlayer))
   );
 
   const [matches, setMatches] = useState<SquashMatch[]>(() =>
-    loadFromStorage(LOCAL_STORAGE_MATCHES, INITIAL_MATCHES)
+    loadFromStorage(LOCAL_STORAGE_MATCHES, INITIAL_MATCHES, arrayOf(isMatch))
   );
 
   const [competitions, setCompetitions] = useState<Competition[]>(() =>
-    loadFromStorage(LOCAL_STORAGE_COMPETITIONS, INITIAL_COMPETITIONS)
+    loadFromStorage(LOCAL_STORAGE_COMPETITIONS, INITIAL_COMPETITIONS, arrayOf(isCompetition))
   );
 
   const [folders, setFolders] = useState<Folder[]>(() =>
-    loadFromStorage(LOCAL_STORAGE_FOLDERS, INITIAL_FOLDERS)
+    loadFromStorage(LOCAL_STORAGE_FOLDERS, INITIAL_FOLDERS, arrayOf(isFolder))
   );
 
   // Dynamically compute player W/L statistics based on actual matches in the log
@@ -155,14 +141,14 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       quickMatchFormat: 'BEST_OF_3' as MatchFormat,
       quickMatchTargetPoints: 11,
       quickMatchTwoPointGap: true,
-    })
+    }, isSettings)
   );
 
   // Persisted so an in-progress match (and its point-by-point log) survives a page
   // reload/tab crash instead of being silently lost — previously this was purely
   // in-memory state.
   const [activeMatchState, setActiveMatchState] = useState<LiveMatchState | null>(() =>
-    loadFromStorage(LOCAL_STORAGE_ACTIVE_MATCH, null)
+    loadFromStorage<LiveMatchState | null>(LOCAL_STORAGE_ACTIVE_MATCH, null, isLiveMatch)
   );
 
   useEffect(() => {
@@ -189,68 +175,53 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     saveToStorage(LOCAL_STORAGE_SETTINGS, settings);
   }, [settings]);
 
+  const previousGames = React.useRef(activeMatchState?.match.games.length ?? 0);
+  useEffect(() => {
+    const games = activeMatchState?.match.games.length ?? 0;
+    if (games > previousGames.current) {
+      confetti({ particleCount: activeMatchState?.match.status === 'COMPLETED' ? 100 : 60, spread: 70, origin: { y: 0.6 } });
+    }
+    previousGames.current = games;
+  }, [activeMatchState?.match.games.length, activeMatchState?.match.status]);
+
   const updateSettings = (newSettings: Partial<AppSettings>) => {
     setSettings((prev) => ({ ...prev, ...newSettings }));
   };
 
-  // Timer Effect handling match time & break countdown
+  const clockMode = activeMatchState?.match.status !== 'IN_PROGRESS' ? null
+    : activeMatchState.isGameBreakActive ? (activeMatchState.isGameBreakPaused ? null : 'break')
+    : activeMatchState.isTimerRunning && !activeMatchState.isGameWonModalOpen ? 'game' : null;
+
   useEffect(() => {
-    let interval: any = null;
-
-    if (activeMatchState && activeMatchState.match.status === 'IN_PROGRESS') {
-      if (activeMatchState.isGameBreakActive && !activeMatchState.isGameBreakPaused) {
-        interval = setInterval(() => {
-          setActiveMatchState((prev: any) => {
-            if (!prev || !prev.isGameBreakActive || prev.isGameBreakPaused) return prev;
-            if ((prev.gameBreakTimerSeconds ?? 90) <= 1) {
-              return {
-                ...prev,
-                isGameBreakActive: false,
-                isGameBreakPaused: false,
-                gameBreakTimerSeconds: 0,
-                isTimerRunning: true,
-              };
-            }
-            return {
-              ...prev,
-              gameBreakTimerSeconds: (prev.gameBreakTimerSeconds ?? 90) - 1,
-            };
-          });
-        }, 1000);
-      } else if (activeMatchState.isTimerRunning && !activeMatchState.isGameWonModalOpen && !activeMatchState.isGameBreakActive) {
-        interval = setInterval(() => {
-          setActiveMatchState((prev: any) => {
-            if (!prev || prev.isGameWonModalOpen || prev.isGameBreakActive) return prev;
-            return {
-              ...prev,
-              timerSeconds: prev.timerSeconds + 1,
-              match: {
-                ...prev.match,
-                totalDurationSeconds: prev.match.totalDurationSeconds + 1,
-              },
-            };
-          });
-        }, 1000);
-      }
-    }
-
+    if (!clockMode) return;
+    const interval = setInterval(() => {
+      setActiveMatchState(prev => {
+        if (!prev || prev.match.status !== 'IN_PROGRESS') return prev;
+        if (clockMode === 'break') {
+          if (!prev.isGameBreakActive || prev.isGameBreakPaused) return prev;
+          const remaining = Math.max(0, (prev.gameBreakTimerSeconds ?? GAME_BREAK_SECONDS) - 1);
+          return { ...prev, gameBreakTimerSeconds: remaining,
+            isGameBreakActive: remaining > 0, isGameBreakPaused: false,
+            isTimerRunning: remaining === 0 ? true : prev.isTimerRunning };
+        }
+        if (!prev.isTimerRunning || prev.isGameWonModalOpen || prev.isGameBreakActive) return prev;
+        return { ...prev, timerSeconds: prev.timerSeconds + 1,
+          match: { ...prev.match, totalDurationSeconds: prev.match.totalDurationSeconds + 1 } };
+      });
+    }, 1000);
     return () => clearInterval(interval);
-  }, [
-    activeMatchState?.isTimerRunning,
-    activeMatchState?.isGameBreakActive,
-    activeMatchState?.isGameBreakPaused,
-    activeMatchState?.isGameWonModalOpen,
-    activeMatchState?.match.status,
-  ]);
+  }, [clockMode]);
 
   const addPlayer = (name: string, options: AddPlayerInput = {}): Player => {
+    const nameError = validatePlayerName(name, options.nickname);
+    if (nameError) throw new Error(nameError);
     const colors = ['#3B82F6', '#EC4899', '#10B981', '#F59E0B', '#8B5CF6', '#EF4444', '#06B6D4'];
     const randomColor = options.avatarBgColor || colors[Math.floor(Math.random() * colors.length)];
     const newPlayer: Player = {
-      id: `p_${Date.now()}`,
+      id: crypto.randomUUID(),
       uuid: `local_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
-      name,
-      nickname: options.nickname,
+      name: normalizePlayerName(name),
+      nickname: options.nickname ? normalizePlayerName(options.nickname) || undefined : undefined,
       handedness: options.handedness,
       notes: options.notes,
       avatarBgColor: randomColor,
@@ -269,9 +240,11 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // reference — see startMatch — so without this, a rename would only show up going
   // forward and every past match would keep displaying the old name/avatar forever).
   const updatePlayer = (playerId: string, updates: AddPlayerInput & { name: string; avatarBgColor: string }) => {
+    const nameError = validatePlayerName(updates.name, updates.nickname);
+    if (nameError) throw new Error(nameError);
     const patch = {
-      name: updates.name,
-      nickname: updates.nickname,
+      name: normalizePlayerName(updates.name),
+      nickname: updates.nickname ? normalizePlayerName(updates.nickname) || undefined : undefined,
       handedness: updates.handedness,
       notes: updates.notes,
       avatarBgColor: updates.avatarBgColor,
@@ -302,7 +275,7 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const addFolder = (name: string): Folder => {
     const newFolder: Folder = {
-      id: `f_${Date.now()}`,
+      id: crypto.randomUUID(),
       name,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -346,7 +319,7 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const foundP1 = players.find((p) => p.id === player1Id) || players[0];
     const foundP2 = players.find((p) => p.id === player2Id) || players.find((p) => p.id !== foundP1?.id) || players[1];
 
-    if (!foundP1 || !foundP2) {
+    if (!foundP1 || !foundP2 || foundP1.id === foundP2.id) {
       alert('Please add at least 2 players before starting a match!');
       return;
     }
@@ -359,7 +332,7 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const serverId = initialServerId && (initialServerId === p1.id || initialServerId === p2.id) ? initialServerId : p1.id;
 
     const newMatch: SquashMatch = {
-      id: `m_${Date.now()}`,
+      id: crypto.randomUUID(),
       date: new Date().toISOString(),
       player1: p1,
       player2: p2,
@@ -370,6 +343,8 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       matchFormat: format,
       matchType: matchType,
       targetPoints,
+      initialServerId: serverId,
+      initialServeSide: serveSide,
       twoPointGap,
       p1HandicapStart: p1HandicapStart || undefined,
       p2HandicapStart: p2HandicapStart || undefined,
@@ -397,289 +372,21 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       isGameWonModalOpen: false,
       isGameBreakActive: false,
       isGameBreakPaused: false,
-      gameBreakTimerSeconds: 90,
+      gameBreakTimerSeconds: GAME_BREAK_SECONDS,
       lastGameWon: null,
     });
   };
 
-  const checkGameWinner = (
-    p1Score: number,
-    p2Score: number,
-    target: number,
-    requireTwoPointGap: boolean
-  ): 'p1' | 'p2' | null => {
-    if (requireTwoPointGap) {
-      if (p1Score >= target && p1Score - p2Score >= 2) return 'p1';
-      if (p2Score >= target && p2Score - p1Score >= 2) return 'p2';
-    } else {
-      if (p1Score >= target) return 'p1';
-      if (p2Score >= target) return 'p2';
-    }
-    return null;
-  };
-
-  const recordPoint = (scoringPlayerId: string, decisionsOverride?: RefereeDecision[]) => {
-    if (!activeMatchState) return;
-
-    const { match, currentGameIndex, p1CurrentScore, p2CurrentScore, currentServerId, currentServeSide } = activeMatchState;
-
-    const historyEntry: PointHistoryEntry = {
-      type: 'POINT',
-      p1Score: p1CurrentScore,
-      p2Score: p2CurrentScore,
-      serverId: currentServerId,
-      serveSide: currentServeSide,
-      p1GamesWon: match.p1GamesWon,
-      p2GamesWon: match.p2GamesWon,
-      currentGameIndex,
-      lastRallyLog: activeMatchState.lastRallyLog || null,
-      decisionsCountBefore: match.decisions.length,
-      isTimerRunningBefore: activeMatchState.isTimerRunning ?? true,
-    };
-
-    let newP1Score = p1CurrentScore;
-    let newP2Score = p2CurrentScore;
-    let newServerId = currentServerId;
-    let newServeSide = currentServeSide;
-    let isHandout = false;
-
-    if (scoringPlayerId === match.player1.id) {
-      newP1Score += 1;
-    } else {
-      newP2Score += 1;
-    }
-
-    if (scoringPlayerId === currentServerId) {
-      newServeSide = currentServeSide === 'L' ? 'R' : 'L';
-    } else {
-      newServerId = scoringPlayerId;
-      newServeSide = 'R';
-      isHandout = true;
-    }
-
-    const scoringPlayer = scoringPlayerId === match.player1.id ? match.player1 : match.player2;
-    const rallyLog = {
-      p1Score: newP1Score,
-      p2Score: newP2Score,
-      scoringPlayerName: scoringPlayer.name,
-      isHandout,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    };
-
-    // Real point-by-point record for this rally, kept for an accurate post-match Rally Flow.
-    // Captured before any next-game score reset below, so it reflects the actual in-game score.
-    const pointEvent: PointEvent = {
-      gameIndex: currentGameIndex,
-      scoringPlayerId,
-      p1Score: newP1Score,
-      p2Score: newP2Score,
-      isHandout,
-      timestamp: new Date().toISOString(),
-    };
-
-    const gameWinner = checkGameWinner(newP1Score, newP2Score, match.targetPoints, match.twoPointGap ?? true);
-
-    let updatedP1GamesWon = match.p1GamesWon;
-    let updatedP2GamesWon = match.p2GamesWon;
-    let updatedGames = [...match.games];
-    let nextGameIndex = currentGameIndex;
-    let matchWinnerId: string | undefined = undefined;
-    let isMatchCompleted = false;
-    let gameWonInfo: GameWonInfo | null = activeMatchState.lastGameWon || null;
-    let shouldOpenGameWonModal = false;
-
-    if (gameWinner) {
-      const winnerPlayerId = gameWinner === 'p1' ? match.player1.id : match.player2.id;
-      const winnerPlayerName = gameWinner === 'p1' ? match.player1.name : match.player2.name;
-
-      updatedGames.push({
-        gameNumber: currentGameIndex,
-        p1Score: newP1Score,
-        p2Score: newP2Score,
-        winnerId: winnerPlayerId,
-        durationSeconds: activeMatchState.timerSeconds,
-      });
-
-      if (gameWinner === 'p1') updatedP1GamesWon += 1;
-      else updatedP2GamesWon += 1;
-
-      gameWonInfo = {
-        gameNumber: currentGameIndex,
-        winnerId: winnerPlayerId,
-        winnerName: winnerPlayerName,
-        p1Score: newP1Score,
-        p2Score: newP2Score,
-      };
-
-      const gamesNeeded = match.matchFormat === 'BEST_OF_5' ? 3 : match.matchFormat === 'BEST_OF_3' ? 2 : 1;
-
-      if (updatedP1GamesWon >= gamesNeeded) {
-        matchWinnerId = match.player1.id;
-        isMatchCompleted = true;
-      } else if (updatedP2GamesWon >= gamesNeeded) {
-        matchWinnerId = match.player2.id;
-        isMatchCompleted = true;
-      } else {
-        nextGameIndex += 1;
-        newP1Score = match.p1HandicapStart ?? 0;
-        newP2Score = match.p2HandicapStart ?? 0;
-        shouldOpenGameWonModal = true;
-      }
-    }
-
-    if (isMatchCompleted) {
-      confetti({
-        particleCount: 100,
-        spread: 70,
-        origin: { y: 0.6 },
-      });
-    } else if (gameWinner) {
-      confetti({
-        particleCount: 60,
-        spread: 60,
-        origin: { y: 0.5 },
-      });
-    }
-
-    const updatedMatch: SquashMatch = {
-      ...match,
-      p1GamesWon: updatedP1GamesWon,
-      p2GamesWon: updatedP2GamesWon,
-      games: updatedGames,
-      decisions: decisionsOverride ?? match.decisions,
-      status: isMatchCompleted ? 'COMPLETED' : 'IN_PROGRESS',
-      winnerId: matchWinnerId,
-    };
-
-    setActiveMatchState({
-      ...activeMatchState,
-      match: updatedMatch,
-      currentGameIndex: nextGameIndex,
-      p1CurrentScore: newP1Score,
-      p2CurrentScore: newP2Score,
-      currentServerId: newServerId,
-      currentServeSide: newServeSide,
-      isHandout,
-      history: [...activeMatchState.history, historyEntry],
-      pointLog: [...activeMatchState.pointLog, pointEvent],
-      isTimerRunning: !isMatchCompleted && !shouldOpenGameWonModal,
-      isGameWonModalOpen: shouldOpenGameWonModal,
-      isGameBreakActive: false,
-      isGameBreakPaused: false,
-      gameBreakTimerSeconds: 90,
-      lastGameWon: gameWonInfo,
-      lastRallyLog: rallyLog,
-    });
+  const recordPoint = (scoringPlayerId: string) => {
+    setActiveMatchState(prev => prev ? applyPoint(prev, scoringPlayerId) : prev);
   };
 
   const recordDecision = (requestingPlayerId: string, decision: DecisionType) => {
-    if (!activeMatchState) return;
-
-    const newDecision = {
-      id: `d_${Date.now()}`,
-      timestamp: new Date().toISOString(),
-      gameIndex: activeMatchState.currentGameIndex,
-      requestingPlayerId,
-      decision,
-      p1Score: activeMatchState.p1CurrentScore,
-      p2Score: activeMatchState.p2CurrentScore,
-    };
-
-    const updatedDecisions = [...activeMatchState.match.decisions, newDecision];
-
-    if (decision === 'STROKE') {
-      // recordPoint rebuilds `match` from this same activeMatchState closure, so the
-      // updated decisions list must be threaded through it rather than written via a
-      // separate setActiveMatchState call here, which recordPoint's own update would clobber.
-      recordPoint(requestingPlayerId, updatedDecisions);
-      return;
-    }
-
-    // YES_LET / NO_LET don't touch the score, but a referee call is still worth being
-    // able to take back — push a marker onto the same undo stack points use, so the one
-    // Undo button covers this too instead of only ever affecting scores.
-    const decisionEntry: DecisionHistoryEntry = { type: 'DECISION' };
-
-    setActiveMatchState({
-      ...activeMatchState,
-      match: {
-        ...activeMatchState.match,
-        decisions: updatedDecisions,
-      },
-      history: [...activeMatchState.history, decisionEntry],
-    });
+    setActiveMatchState(prev => prev ? applyDecision(prev, requestingPlayerId, decision) : prev);
   };
 
   const undoLastAction = () => {
-    if (!activeMatchState || activeMatchState.history.length === 0) return;
-
-    const previousHistory = [...activeMatchState.history];
-    const lastEntry = previousHistory.pop();
-
-    if (!lastEntry) return;
-
-    if (lastEntry.type === 'DECISION') {
-      // No score/server/game state to restore — just drop the most recent referee call.
-      setActiveMatchState({
-        ...activeMatchState,
-        history: previousHistory,
-        match: {
-          ...activeMatchState.match,
-          decisions: activeMatchState.match.decisions.slice(0, -1),
-        },
-      });
-      return;
-    }
-
-    const lastState = lastEntry;
-
-    const previousPointLog = [...activeMatchState.pointLog];
-    previousPointLog.pop();
-
-    // If the undone point completed a game (games-won total is higher now than it was
-    // before that point), the GameResult it pushed onto `match.games` must be undone too,
-    // otherwise it lingers as a phantom entry and a later replay of that game duplicates it.
-    const gamesWonBeforeUndonePoint = lastState.p1GamesWon + lastState.p2GamesWon;
-    const gamesWonNow = activeMatchState.match.p1GamesWon + activeMatchState.match.p2GamesWon;
-    const undonePointWonAGame = gamesWonNow > gamesWonBeforeUndonePoint;
-    const restoredGames = undonePointWonAGame
-      ? activeMatchState.match.games.slice(0, -1)
-      : activeMatchState.match.games;
-
-    setActiveMatchState({
-      ...activeMatchState,
-      p1CurrentScore: lastState.p1Score,
-      p2CurrentScore: lastState.p2Score,
-      currentServerId: lastState.serverId,
-      currentServeSide: lastState.serveSide,
-      currentGameIndex: lastState.currentGameIndex,
-      lastRallyLog: lastState.lastRallyLog || null,
-      // A point that finished a game/match always pauses the timer (recordPoint) — restore
-      // whatever it actually was right before that point, instead of leaving it silently
-      // paused now that the match is back to IN_PROGRESS with nothing on screen to explain
-      // why the clock isn't running.
-      isTimerRunning: lastState.isTimerRunningBefore,
-      isGameWonModalOpen: false,
-      isGameBreakActive: false,
-      isGameBreakPaused: false,
-      match: {
-        ...activeMatchState.match,
-        p1GamesWon: lastState.p1GamesWon,
-        p2GamesWon: lastState.p2GamesWon,
-        games: restoredGames,
-        // A STROKE call awards its point through this same POINT entry (see
-        // recordDecision) instead of a separate DECISION one, so undoing the point must
-        // also drop the STROKE record it carried — otherwise it lingers in the final
-        // scorecard's stroke count even though the point that came with it was undone.
-        decisions: activeMatchState.match.decisions.slice(0, lastState.decisionsCountBefore),
-        // Undoing a match- or game-winning point un-completes the match — its status was
-        // only ever COMPLETED because that specific point pushed it there.
-        status: 'IN_PROGRESS',
-        winnerId: undefined,
-      },
-      history: previousHistory,
-      pointLog: previousPointLog,
-    });
+    setActiveMatchState(prev => prev ? applyUndo(prev) : prev);
   };
 
   const toggleTimer = () => {
@@ -697,7 +404,7 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       isGameWonModalOpen: false,
       isGameBreakActive: true,
       isGameBreakPaused: false,
-      gameBreakTimerSeconds: 90,
+      gameBreakTimerSeconds: GAME_BREAK_SECONDS,
     });
   };
 
@@ -738,49 +445,15 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const resetCurrentGame = () => {
-    if (!activeMatchState) return;
-    setActiveMatchState({
-      ...activeMatchState,
-      p1CurrentScore: activeMatchState.match.p1HandicapStart ?? 0,
-      p2CurrentScore: activeMatchState.match.p2HandicapStart ?? 0,
-      currentServeSide: 'R',
-      isHandout: false,
-      isGameWonModalOpen: false,
-      isGameBreakActive: false,
-      pointLog: activeMatchState.pointLog.filter((e) => e.gameIndex !== activeMatchState.currentGameIndex),
-    });
+    setActiveMatchState(prev => prev ? resetGame(prev) : prev);
   };
 
   const resetWholeMatch = () => {
-    if (!activeMatchState) return;
-    setActiveMatchState({
-      ...activeMatchState,
-      currentGameIndex: 1,
-      p1CurrentScore: activeMatchState.match.p1HandicapStart ?? 0,
-      p2CurrentScore: activeMatchState.match.p2HandicapStart ?? 0,
-      currentServeSide: 'R',
-      timerSeconds: 0,
-      isHandout: false,
-      isGameWonModalOpen: false,
-      isGameBreakActive: false,
-      lastGameWon: null,
-      history: [],
-      pointLog: [],
-      match: {
-        ...activeMatchState.match,
-        p1GamesWon: 0,
-        p2GamesWon: 0,
-        games: [],
-        decisions: [],
-        status: 'IN_PROGRESS',
-        winnerId: undefined,
-        totalDurationSeconds: 0,
-      },
-    });
+    setActiveMatchState(prev => prev ? restartMatch(prev) : prev);
   };
 
   const finishActiveMatch = () => {
-    if (!activeMatchState) return;
+    if (!activeMatchState || activeMatchState.match.status !== 'COMPLETED' || !activeMatchState.match.winnerId) return;
 
     const finalMatch = {
       ...activeMatchState.match,
@@ -789,22 +462,6 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     };
 
     setMatches((prev) => [finalMatch, ...prev]);
-
-    if (finalMatch.winnerId) {
-      setPlayers((prev) =>
-        prev.map((p) => {
-          if (p.id === finalMatch.player1.id) {
-            const won = finalMatch.winnerId === p.id;
-            return { ...p, totalMatches: p.totalMatches + 1, wins: won ? p.wins + 1 : p.wins, losses: won ? p.losses : p.losses + 1 };
-          }
-          if (p.id === finalMatch.player2.id) {
-            const won = finalMatch.winnerId === p.id;
-            return { ...p, totalMatches: p.totalMatches + 1, wins: won ? p.wins + 1 : p.wins, losses: won ? p.losses : p.losses + 1 };
-          }
-          return p;
-        })
-      );
-    }
 
     setActiveMatchState(null);
   };
@@ -831,7 +488,7 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     targetPoints?: number;
   }): Competition => {
     const newCompetition: Competition = {
-      id: `comp_${Date.now()}`,
+      id: crypto.randomUUID(),
       name: input.name,
       format: input.format,
       status: 'ACTIVE',

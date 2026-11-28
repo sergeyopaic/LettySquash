@@ -27,10 +27,9 @@ export const LettyBanner: React.FC<LettyBannerProps> = ({
   const [isDismissed, setIsDismissed] = useState<boolean>(false);
 
   useEffect(() => {
-    const dismissed = localStorage.getItem('welcomeBannerDismissed');
-    if (dismissed === 'true') {
-      setIsDismissed(true);
-    }
+    try {
+      setIsDismissed(localStorage.getItem('welcomeBannerDismissed') === 'true');
+    } catch { /* The welcome banner also works when storage is blocked. */ }
 
     const handleRestore = () => setIsDismissed(false);
     window.addEventListener(WELCOME_BANNER_RESTORED_EVENT, handleRestore);
@@ -38,7 +37,7 @@ export const LettyBanner: React.FC<LettyBannerProps> = ({
   }, []);
 
   const handleDismiss = () => {
-    localStorage.setItem('welcomeBannerDismissed', 'true');
+    try { localStorage.setItem('welcomeBannerDismissed', 'true'); } catch { /* Keep dismissal in memory. */ }
     setIsDismissed(true);
   };
 

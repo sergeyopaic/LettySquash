@@ -92,6 +92,9 @@ export interface SquashMatch {
   matchFormat: MatchFormat;
   matchType: MatchType;
   targetPoints: number; // 11 (PARS)
+  // Stored so Restart Match restores the original toss and service box.
+  initialServerId?: string;
+  initialServeSide?: ServeSide;
   // Whether a game past targetPoints still needs a 2-clear margin to end (standard PARS
   // sudden-death) or ends the instant either side reaches targetPoints. Absent on matches
   // recorded before this field existed — those default to true (the universal PARS rule)
@@ -148,7 +151,7 @@ export interface RallyEventLog {
 // A single undoable step. POINT covers a scored point (including a STROKE decision,
 // which is just a point awarded via referee call — see recordDecision) and carries
 // everything needed to roll the score/server/game state back to just before it.
-// DECISION covers a YES_LET/NO_LET call, which doesn't touch the score at all — undoing
+// DECISION covers a YES_LET call, which doesn't touch the score at all — undoing
 // one only needs to pop it back off match.decisions, nothing else changes.
 export interface PointHistoryEntry {
   type: 'POINT';
@@ -170,6 +173,7 @@ export interface PointHistoryEntry {
   // to put the timer back exactly how it was, not leave it silently paused just because
   // that's what it became after the point being undone.
   isTimerRunningBefore: boolean;
+  isHandoutBefore?: boolean;
 }
 
 export interface DecisionHistoryEntry {

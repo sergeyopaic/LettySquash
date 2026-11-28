@@ -1,0 +1,74 @@
+import type { AppSettings, Competition, Folder, LiveMatchState, Player, SquashMatch } from '../types/squash';
+
+const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
+const number = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+const text = (value: unknown): value is string => typeof value === 'string';
+const list = (value: unknown, valid: (item: unknown) => boolean) => Array.isArray(value) && value.every(valid);
+
+export const isPlayer = (value: unknown): value is Player => object(value)
+  && text(value.id) && text(value.name) && text(value.avatarBgColor)
+  && number(value.totalMatches) && number(value.wins) && number(value.losses) && text(value.createdAt);
+
+const isDecision = (value: unknown) => object(value) && text(value.id) && text(value.timestamp)
+  && number(value.gameIndex) && text(value.requestingPlayerId)
+  && ['YES_LET', 'NO_LET', 'STROKE'].includes(String(value.decision)) && number(value.p1Score) && number(value.p2Score);
+const isPoint = (value: unknown) => object(value) && number(value.gameIndex) && text(value.scoringPlayerId)
+  && number(value.p1Score) && number(value.p2Score) && typeof value.isHandout === 'boolean' && text(value.timestamp);
+const isGame = (value: unknown) => object(value) && number(value.gameNumber) && number(value.p1Score)
+  && number(value.p2Score) && number(value.durationSeconds) && text(value.winnerId);
+const isRallyLog = (value: unknown) => value == null || (object(value) && number(value.p1Score)
+  && number(value.p2Score) && text(value.scoringPlayerName) && typeof value.isHandout === 'boolean' && text(value.timestamp));
+const isWonGame = (value: unknown) => value == null || (object(value) && number(value.gameNumber)
+  && text(value.winnerId) && text(value.winnerName) && number(value.p1Score) && number(value.p2Score));
+
+export const isMatch = (value: unknown): value is SquashMatch => object(value)
+  && text(value.id) && text(value.date) && isPlayer(value.player1) && isPlayer(value.player2)
+  && value.player1.id !== value.player2.id && number(value.p1GamesWon) && number(value.p2GamesWon)
+  && list(value.games, isGame) && list(value.decisions, isDecision)
+  && ['BEST_OF_3', 'BEST_OF_5', 'SINGLE_GAME'].includes(String(value.matchFormat))
+  && ['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED', 'PAUSED'].includes(String(value.status))
+  && number(value.targetPoints) && value.targetPoints > 0 && number(value.totalDurationSeconds)
+  && (value.pointLog === undefined || list(value.pointLog, isPoint));
+
+const isHistory = (value: unknown) => object(value) && (value.type === 'DECISION'
+  || (value.type === 'POINT' && number(value.p1Score) && number(value.p2Score) && text(value.serverId)
+    && ['L', 'R'].includes(String(value.serveSide)) && number(value.p1GamesWon) && number(value.p2GamesWon)
+    && number(value.currentGameIndex) && isRallyLog(value.lastRallyLog)));
+
+export const isLiveMatch = (value: unknown): value is LiveMatchState | null => value === null || (object(value)
+  && isMatch(value.match) && number(value.currentGameIndex) && value.currentGameIndex >= 1
+  && number(value.p1CurrentScore) && number(value.p2CurrentScore) && number(value.timerSeconds)
+  && [value.match.player1.id, value.match.player2.id].includes(String(value.currentServerId))
+  && ['L', 'R'].includes(String(value.currentServeSide)) && list(value.history, isHistory)
+  && list(value.pointLog, isPoint) && list(value.decisions, isDecision)
+  && isRallyLog(value.lastRallyLog) && isWonGame(value.lastGameWon));
+
+export const isSettings = (value: unknown): value is AppSettings => object(value)
+  && typeof value.showMascotTips === 'boolean'
+  && ['BEST_OF_3', 'BEST_OF_5', 'SINGLE_GAME'].includes(String(value.quickMatchFormat))
+  && number(value.quickMatchTargetPoints) && value.quickMatchTargetPoints > 0 && typeof value.quickMatchTwoPointGap === 'boolean';
+export const isFolder = (value: unknown): value is Folder => object(value) && text(value.id) && text(value.name);
+export const isCompetition = (value: unknown): value is Competition => object(value) && text(value.id) && text(value.name)
+  && ['INTERCLUB_4VS4', 'LEAGUE', 'GROUPS_PLAYOFF', 'SINGLE_ELIMINATION', 'DOUBLE_ELIMINATION'].includes(String(value.format))
+  && ['ACTIVE', 'COMPLETED'].includes(String(value.status)) && list(value.participantIds, text)
+  && (value.fixtures === undefined || list(value.fixtures, item => object(item) && number(item.slot) && text(item.player1Id) && text(item.player2Id)));
+
+export const arrayOf = <T,>(valid: (value: unknown) => value is T) => (value: unknown): value is T[] => list(value, valid);
+
+/** Invalid data is retained for recovery before the app writes fallback state. */
+export const loadFromStorage = <T,>(key: string, fallback: T, valid: (value: unknown) => value is T): T => {
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem(key);
+    if (saved === null) return fallback;
+    const parsed: unknown = JSON.parse(saved);
+    if (!valid(parsed)) throw new Error('Invalid stored data shape');
+    return parsed;
+  } catch (error) {
+    try {
+      if (saved !== null && localStorage.getItem(`${key}_recovery`) === null) localStorage.setItem(`${key}_recovery`, saved);
+    } catch { /* Storage may be blocked or full. */ }
+    console.warn(`Letty Squash: failed to load "${key}", using defaults.`, error);
+    return fallback;
+  }
+};
