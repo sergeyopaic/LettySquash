@@ -39,6 +39,7 @@ export const ExportPhotoPickerModal: React.FC<ExportPhotoPickerModalProps> = ({
   onClose,
 }) => {
   const [previews, setPreviews] = useState<(string | null)[]>([]);
+  const [failedPreviews, setFailedPreviews] = useState<boolean[]>([]);
   const [sendingUrl, setSendingUrl] = useState<string | null>(null);
   const [isProcessingPhoto, setIsProcessingPhoto] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -56,23 +57,29 @@ export const ExportPhotoPickerModal: React.FC<ExportPhotoPickerModalProps> = ({
     if (!match) return;
     let cancelled = false;
     setPreviews(TEMPLATE_IDS.map(() => null));
+    setFailedPreviews(TEMPLATE_IDS.map(() => false));
 
     // Rendered one at a time (not Promise.all) so previews pop in as they finish
     // instead of the whole grid staying blank until the slowest one is done.
     (async () => {
       for (let i = 0; i < TEMPLATE_IDS.length; i++) {
-        const canvas = await renderMatchExportCanvas({
-          match,
-          competitions,
-          templateUrl: TEMPLATE_IDS[i],
-        });
-        if (cancelled) return;
-        const dataUrl = canvas.toDataURL('image/png');
-        setPreviews((prev) => {
-          const next = [...prev];
-          next[i] = dataUrl;
-          return next;
-        });
+        try {
+          const canvas = await renderMatchExportCanvas({
+            match,
+            competitions,
+            templateUrl: TEMPLATE_IDS[i],
+          });
+          if (cancelled) return;
+          const dataUrl = canvas.toDataURL('image/png');
+          setPreviews((prev) => {
+            const next = [...prev];
+            next[i] = dataUrl;
+            return next;
+          });
+        } catch {
+          if (cancelled) return;
+          setFailedPreviews(previous => previous.map((failed, index) => index === i || failed));
+        }
       }
     })();
 
@@ -144,6 +151,7 @@ export const ExportPhotoPickerModal: React.FC<ExportPhotoPickerModalProps> = ({
           </button>
         </div>
 
+        {failedPreviews.some(Boolean) && <p role="alert" className="text-xs text-amber-800 bg-amber-50 rounded-xl p-3">Some styles are unavailable. Choose another style or use your own photo.</p>}
         <div className="grid grid-cols-2 gap-3">
           {mascotIds.map((url, i) => (
             <button
@@ -155,6 +163,8 @@ export const ExportPhotoPickerModal: React.FC<ExportPhotoPickerModalProps> = ({
             >
               {previews[i] ? (
                 <img src={previews[i] ?? undefined} alt="" className="w-full h-full object-cover" />
+              ) : failedPreviews[i] ? (
+                <span className="text-xs text-slate-500 p-3">Style unavailable</span>
               ) : (
                 <div className="w-full h-full flex items-center justify-center">
                   <Loader2 className="w-5 h-5 text-slate-300 animate-spin" />
@@ -180,6 +190,8 @@ export const ExportPhotoPickerModal: React.FC<ExportPhotoPickerModalProps> = ({
           >
             {previews[navyIndex] ? (
               <img src={previews[navyIndex] ?? undefined} alt="" className="w-full h-full object-cover" />
+            ) : failedPreviews[navyIndex] ? (
+              <span className="text-xs text-slate-500 p-3">Style unavailable</span>
             ) : (
               <div className="w-full h-full flex items-center justify-center">
                 <Loader2 className="w-5 h-5 text-slate-300 animate-spin" />
