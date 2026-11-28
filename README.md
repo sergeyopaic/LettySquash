@@ -28,8 +28,9 @@ and share a result card when it's over. Letty the otter keeps you company.
 - **Players** — profiles with handedness, matches played, win/loss record, win rate
   and rating. Group players into folders.
 - **Built-in guides** — how to play squash and how to use the app.
-- **Works offline** — everything is stored in the browser, with no account and no
-  server.
+- **Works offline** — after the first online visit finishes preparing offline
+  files (check Settings → Data), the app can start without a network connection.
+  Scores remain stored in the browser, with no account or shared server.
 - **Database backups** — Settings → Data exports players, history, competitions,
   settings and the active match to JSON. Restore previews the file and asks before
   replacing this device's data; a restored match starts paused.
