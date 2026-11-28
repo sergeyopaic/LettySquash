@@ -7,7 +7,7 @@ import { getMatchRallyCount } from '../utils/matchUtils';
 import { getMatchMode } from '../utils/matchModeUtils';
 import { X, ShieldAlert, Calendar, Share2, Printer, Check, User, AlertTriangle, Trophy, ImageDown } from 'lucide-react';
 import { formatFullDateTime, formatMatchDuration, getMatchDurationParts } from '../utils/dateUtils';
-import { ExportPhotoPickerModal } from './ExportPhotoPickerModal';
+import { ExportPhotoPickerModal } from './DeferredDialogs';
 
 interface MatchDetailModalProps {
   match: SquashMatch | null;

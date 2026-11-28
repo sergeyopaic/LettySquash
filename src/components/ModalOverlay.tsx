@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import { ModalFocusOrigin } from './modalFocusContext';
+import React, { useContext, useEffect, useRef } from 'react';
 
 const overlays: HTMLElement[] = [];
 let previousBodyOverflow = '';
@@ -24,7 +25,8 @@ interface ModalOverlayProps extends React.HTMLAttributes<HTMLDivElement> {
 /** The topmost overlay owns focus and Escape. Nested dialogs restore their trigger. */
 export const ModalOverlay: React.FC<ModalOverlayProps> = ({ label, onClose, className, children, ...props }) => {
   const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  const inheritedTrigger = useContext(ModalFocusOrigin);
+  const trigger = useRef(inheritedTrigger === undefined ? (document.activeElement instanceof HTMLElement ? document.activeElement : null) : inheritedTrigger);
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {

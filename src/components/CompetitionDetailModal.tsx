@@ -1,7 +1,7 @@
 import { ModalOverlay } from './ModalOverlay';
 import React, { useEffect, useRef, useState } from 'react';
 import { useSquash } from '../context/SquashContext';
-import { COMPETITION_FORMATS, COMPETITION_FORMAT_LABELS } from './NewCompetitionModal';
+import { COMPETITION_FORMATS, COMPETITION_FORMAT_LABELS } from './competitionFormats';
 import { getMatchWinnerId } from '../utils/matchUtils';
 import { formatMatchDateGroup } from '../utils/dateUtils';
 import { computeLeagueStandings, computeStandingsForFixtures } from '../utils/standingsUtils';

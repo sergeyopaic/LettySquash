@@ -13,7 +13,7 @@ import { formatMatchDateGroup } from '../utils/dateUtils';
 import { getMatchWinnerId, sortMatchesByDateDesc } from '../utils/matchUtils';
 import { computeClubRatings } from '../utils/ratingUtils';
 import { getMatchMode } from '../utils/matchModeUtils';
-import { COMPETITION_FORMAT_LABELS } from './NewCompetitionModal';
+import { COMPETITION_FORMAT_LABELS } from './competitionFormats';
 
 interface DashboardViewProps {
   openNewCompetitionModal: () => void;

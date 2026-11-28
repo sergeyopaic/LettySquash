@@ -5,7 +5,7 @@ import { formatMatchDateGroup, formatMatchTime } from '../utils/dateUtils';
 import type { SquashMatch } from '../types/squash';
 import { sortMatchesByDateDesc } from '../utils/matchUtils';
 import { MATCH_MODE_META, getMatchMode, type MatchModeKey } from '../utils/matchModeUtils';
-import { ExportPhotoPickerModal } from './ExportPhotoPickerModal';
+import { ExportPhotoPickerModal } from './DeferredDialogs';
 
 interface MatchHistoryViewProps {
   selectMatchDetail: (matchId: string) => void;

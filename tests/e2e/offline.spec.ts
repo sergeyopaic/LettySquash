@@ -29,6 +29,12 @@ test('starts a fresh page offline, restores the saved match and keeps scoring', 
   expect(saved.p1CurrentScore).toBe(2);
   await expect(offline.getByAltText('Letty Play')).toBeVisible();
   expect(await offline.getByAltText('Letty Play').evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)).toBe(true);
+  // This panel was never opened online; its deferred JS must also be precached.
+  await offline.getByRole('button', { name: 'Home', exact: true }).click();
+  await offline.getByTitle('Settings', { exact: true }).click();
+  await expect(offline.getByRole('dialog', { name: 'Settings', exact: true })).toBeVisible();
+  await offline.getByRole('button', { name: 'Data', exact: true }).click();
+  await expect(offline.getByRole('button', { name: 'Download database backup' })).toBeVisible();
 });
 
 test('an update cannot reload an active match and preserves data after a safe update', async ({ page }) => {

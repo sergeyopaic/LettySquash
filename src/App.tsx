@@ -1,3 +1,4 @@
+import { SettingsModal, AddPlayerModal, PlayerProfileModal, NewMatchModal, NewCompetitionModal, CompetitionsListModal, CompetitionDetailModal, MatchDetailModal, AdvancedStatsModal, HowToPlayModal, HowToUseAppModal } from './components/DeferredDialogs';
 import { ModalOverlay } from './components/ModalOverlay';
 import React, { useState } from 'react';
 import { SquashProvider, useSquash } from './context/SquashContext';
@@ -9,17 +10,6 @@ import { PlayersView } from './components/PlayersView';
 import { MatchHistoryView } from './components/MatchHistoryView';
 import { NavigationTabBar } from './components/NavigationTabBar';
 import type { TabType } from './components/NavigationTabBar';
-import { NewMatchModal } from './components/NewMatchModal';
-import { NewCompetitionModal } from './components/NewCompetitionModal';
-import { CompetitionsListModal } from './components/CompetitionsListModal';
-import { CompetitionDetailModal } from './components/CompetitionDetailModal';
-import { AddPlayerModal } from './components/AddPlayerModal';
-import { MatchDetailModal } from './components/MatchDetailModal';
-import { SettingsModal } from './components/SettingsModal';
-import { AdvancedStatsModal } from './components/AdvancedStatsModal';
-import { HowToPlayModal } from './components/HowToPlayModal';
-import { HowToUseAppModal } from './components/HowToUseAppModal';
-import { PlayerProfileModal } from './components/PlayerProfileModal';
 import type { Player } from './types/squash';
 import { Smartphone, Monitor, Wifi, Signal, BatteryMedium, Activity } from 'lucide-react';
 
