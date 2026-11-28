@@ -1,3 +1,4 @@
+import { CardKeyboardAction } from './CardKeyboardAction';
 import { ModalOverlay } from './ModalOverlay';
 import React, { useState } from 'react';
 import type { Folder } from '../types/squash';
@@ -129,12 +130,13 @@ export const FolderSelectorModal: React.FC<FolderSelectorModalProps> = ({
                 <div
                   key={folder.id}
                   onClick={() => handleSelectClick(folder)}
-                  className={`p-3 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${
+                  className={`relative p-3 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${
                     isSelected
                       ? 'bg-amber-50/80 border-amber-300 ring-1 ring-amber-400/50'
                       : 'bg-slate-50 border-slate-100 hover:bg-slate-100/80'
-                  }`}
+                  }`} data-card-action
                 >
+                  <CardKeyboardAction label={`Select folder ${folder.name}`} onActivate={() => handleSelectClick(folder)} />
                   <div className="flex items-center space-x-3 min-w-0 pr-2">
                     <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-sm shadow-xs flex-shrink-0">
                       {folder.icon || <FolderIcon className="w-4 h-4 text-slate-400" />}

@@ -1,3 +1,4 @@
+import { CardKeyboardAction } from './CardKeyboardAction';
 import { ModalOverlay } from './ModalOverlay';
 import React, { useState, useEffect, useRef } from 'react';
 import type { SquashMatch, GameResult, Player } from '../types/squash';
@@ -210,9 +211,10 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
             {/* Top Row: Clickable Winner Profile */}
             <div
               onClick={() => onSelectPlayerProfile?.(pWinner)}
-              className="flex items-center justify-between cursor-pointer hover:bg-slate-700/60 p-1.5 -mx-1.5 rounded-lg transition-colors group"
+              className="relative flex items-center justify-between cursor-pointer hover:bg-slate-700/60 p-1.5 -mx-1.5 rounded-lg transition-colors group" data-card-action
               title={`View ${pWinner.name}'s profile`}
             >
+              <CardKeyboardAction label={`Open profile for ${pWinner.name}`} onActivate={() => onSelectPlayerProfile?.(pWinner)} disabled={!onSelectPlayerProfile} />
               <div className="flex items-center space-x-2.5 min-w-0 flex-1 pr-2">
                 <div
                   className={`w-8 h-8 rounded-full text-white font-bold flex items-center justify-center text-xs shadow-xs flex-shrink-0 group-hover:scale-105 transition-transform ${
@@ -251,9 +253,10 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
             {/* Bottom Row: Clickable Loser Profile */}
             <div
               onClick={() => onSelectPlayerProfile?.(pLoser)}
-              className="flex items-center justify-between cursor-pointer hover:bg-slate-700/60 p-1.5 -mx-1.5 rounded-lg transition-colors group"
+              className="relative flex items-center justify-between cursor-pointer hover:bg-slate-700/60 p-1.5 -mx-1.5 rounded-lg transition-colors group" data-card-action
               title={`View ${pLoser.name}'s profile`}
             >
+              <CardKeyboardAction label={`Open profile for ${pLoser.name}`} onActivate={() => onSelectPlayerProfile?.(pLoser)} disabled={!onSelectPlayerProfile} />
               <div className="flex items-center space-x-2.5 min-w-0 flex-1 pr-2">
                 <div
                   className="w-8 h-8 rounded-full text-slate-200 font-semibold flex items-center justify-center text-xs flex-shrink-0 group-hover:scale-105 transition-transform"
@@ -401,17 +404,19 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
                 <div className="flex items-center space-x-3">
                   <div
                     onClick={() => onSelectPlayerProfile?.(pWinner)}
-                    className="flex items-center space-x-1.5 text-slate-900 cursor-pointer hover:underline"
+                    className="relative flex items-center space-x-1.5 text-slate-900 cursor-pointer hover:underline" data-card-action
                     title={`View ${pWinner.name}'s profile`}
                   >
+                    <CardKeyboardAction label={`Open profile for ${pWinner.name}`} onActivate={() => onSelectPlayerProfile?.(pWinner)} disabled={!onSelectPlayerProfile} />
                     <span className="w-2.5 h-2.5 bg-slate-900 rounded-2xs inline-block shadow-2xs" />
                     <span>{pWinner.name}</span>
                   </div>
                   <div
                     onClick={() => onSelectPlayerProfile?.(pLoser)}
-                    className="flex items-center space-x-1.5 text-amber-600 cursor-pointer hover:underline"
+                    className="relative flex items-center space-x-1.5 text-amber-600 cursor-pointer hover:underline" data-card-action
                     title={`View ${pLoser.name}'s profile`}
                   >
+                    <CardKeyboardAction label={`Open profile for ${pLoser.name}`} onActivate={() => onSelectPlayerProfile?.(pLoser)} disabled={!onSelectPlayerProfile} />
                     <span className="w-2.5 h-2.5 bg-amber-500 rounded-2xs inline-block shadow-2xs" />
                     <span>{pLoser.name}</span>
                   </div>

@@ -1,3 +1,4 @@
+import { CardKeyboardAction } from './CardKeyboardAction';
 import React from 'react';
 import { useSquash } from '../context/SquashContext';
 import type { Player } from '../types/squash';
@@ -57,8 +58,11 @@ export const PlayersView: React.FC<PlayersViewProps> = ({
               onClick={() => {
                 if (onSelectPlayerProfile) onSelectPlayerProfile(player);
               }}
-              className="group ios-card p-4 space-y-3 hover:border-slate-300 transition-colors cursor-pointer"
+              className="relative group ios-card p-4 space-y-3 hover:border-slate-300 transition-colors cursor-pointer" data-card-action
             >
+              <CardKeyboardAction label={`Open profile for ${player.name}`} onActivate={() => {
+                if (onSelectPlayerProfile) onSelectPlayerProfile(player);
+              }} disabled={!onSelectPlayerProfile} />
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-3">
                   <div

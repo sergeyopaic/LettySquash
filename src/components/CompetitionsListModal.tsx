@@ -1,3 +1,4 @@
+import { CardKeyboardAction } from './CardKeyboardAction';
 import { ModalOverlay } from './ModalOverlay';
 import React, { useState } from 'react';
 import { useSquash } from '../context/SquashContext';
@@ -94,10 +95,11 @@ export const CompetitionsListModal: React.FC<CompetitionsListModalProps> = ({ is
                 <div
                   key={c.id}
                   onClick={() => onOpenDetail?.(c.id)}
-                  className={`p-3 bg-slate-50 rounded-2xl border border-slate-100 space-y-2 ${
+                  className={`relative p-3 bg-slate-50 rounded-2xl border border-slate-100 space-y-2 ${
                     onOpenDetail ? 'cursor-pointer hover:bg-slate-100/80 transition-colors' : ''
-                  }`}
+                  }`} data-card-action
                 >
+                  <CardKeyboardAction label={`Open competition ${c.name}`} onActivate={() => onOpenDetail?.(c.id)} disabled={!onOpenDetail} />
                   <div className="flex items-start justify-between space-x-2">
                     <div className="flex items-start space-x-2.5 min-w-0">
                       <div className="p-2 rounded-xl bg-white shadow-2xs flex-shrink-0 mt-0.5">
