@@ -1,0 +1,112 @@
+{
+  "measuredAt": "2026-11-28T06:23:35.942Z",
+  "node": "v22.19.0",
+  "browser": "159.0.8154.6",
+  "cpuThrottle": 4,
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "sourceRalliesPerMatch": 74,
+  "note": "Headless desktop Chromium, synthetic data, localhost network, 4x CPU throttle. Not real-device or network acceptance.",
+  "cases": [
+    {
+      "matches": 0,
+      "players": 50,
+      "compactBytes": 10476,
+      "backupBytes": 16345,
+      "storage": {
+        "ok": true,
+        "ms": 1.2000000029802322
+      },
+      "openAndResumeMs": 639,
+      "pointMs": [
+        206,
+        82,
+        84,
+        84,
+        82
+      ],
+      "medianPointMs": 84
+    },
+    {
+      "matches": 50,
+      "players": 50,
+      "compactBytes": 572243,
+      "backupBytes": 1011517,
+      "storage": {
+        "ok": true,
+        "ms": 5.300000011920929
+      },
+      "openAndResumeMs": 671,
+      "pointMs": [
+        196,
+        99,
+        100,
+        84,
+        101
+      ],
+      "medianPointMs": 100
+    },
+    {
+      "matches": 100,
+      "players": 50,
+      "compactBytes": 1134021,
+      "backupBytes": 2006695,
+      "storage": {
+        "ok": true,
+        "ms": 9.400000005960464
+      },
+      "openAndResumeMs": 700,
+      "pointMs": [
+        221,
+        116,
+        116,
+        117,
+        100
+      ],
+      "medianPointMs": 116
+    },
+    {
+      "matches": 250,
+      "players": 50,
+      "compactBytes": 2819505,
+      "backupBytes": 4992379,
+      "storage": {
+        "ok": true,
+        "ms": 42.1000000089407
+      },
+      "openAndResumeMs": 874,
+      "pointMs": [
+        304,
+        184,
+        182,
+        184,
+        184
+      ],
+      "medianPointMs": 184
+    },
+    {
+      "matches": 500,
+      "players": 50,
+      "compactBytes": 5628645,
+      "backupBytes": 9968519,
+      "storage": {
+        "ok": false,
+        "error": "QuotaExceededError",
+        "ms": 149
+      }
+    },
+    {
+      "matches": 1000,
+      "players": 50,
+      "compactBytes": 11246925,
+      "backupBytes": 19920799,
+      "storage": {
+        "ok": false,
+        "error": "QuotaExceededError",
+        "ms": 325.5
+      }
+    }
+  ]
+}
