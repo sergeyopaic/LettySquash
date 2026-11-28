@@ -1,3 +1,4 @@
+import { ModalOverlay } from './ModalOverlay';
 import React, { useState } from 'react';
 import { useSquash } from '../context/SquashContext';
 import type { MatchFormat } from '../types/squash';
@@ -49,11 +50,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <ModalOverlay label="Settings" onClose={onClose} className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div className="bg-white rounded-t-3xl sm:rounded-3xl p-5 max-w-md w-full max-h-[90dvh] overflow-y-auto shadow-2xl space-y-4 animate-in slide-in-from-bottom duration-200">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <h2 className="text-lg font-black text-slate-900">Settings</h2>
-          <button
+          <button aria-label="Close dialog"
             onClick={onClose}
             className="p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100"
           >
@@ -93,6 +94,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <label className="relative inline-flex items-center cursor-pointer">
                 <input
                   type="checkbox"
+                  aria-label="Tips from Letty"
                   checked={settings.showMascotTips}
                   onChange={(e) => updateSettings({ showMascotTips: e.target.checked })}
                   className="sr-only peer"
@@ -167,6 +169,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
                 <input
                   type="checkbox"
+                  aria-label="Two-Point Gap Rule"
                   checked={settings.quickMatchTwoPointGap}
                   onChange={(e) => updateSettings({ quickMatchTwoPointGap: e.target.checked })}
                   className="sr-only peer"
@@ -251,6 +254,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           Done
         </button>
       </div>
-    </div>
+    </ModalOverlay>
   );
 };

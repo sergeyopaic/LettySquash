@@ -244,6 +244,7 @@ const MatchPlayerSlot: React.FC<{
           // Delayed so a click on a dropdown option (Recent item / Create) still
           // registers before the dropdown unmounts out from under it.
           onBlur={() => setTimeout(() => setIsFocused(false), 150)}
+          aria-label={label}
           placeholder={label}
           maxLength={MAX_PLAYER_NAME_LENGTH}
           className="w-full pl-8 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-900"

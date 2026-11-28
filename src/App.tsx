@@ -1,3 +1,4 @@
+import { ModalOverlay } from './components/ModalOverlay';
 import React, { useState } from 'react';
 import { SquashProvider, useSquash } from './context/SquashContext';
 import { SingleTabGuard } from './components/SingleTabGuard';
@@ -166,7 +167,7 @@ const MainContainer: React.FC = () => {
         {/* Resume-match prompt — only ever shown once, right at launch, if a live match
             was restored from storage (see showResumePrompt above). */}
         {showResumePrompt && activeMatchState && (
-          <div className="fixed inset-0 z-[60] bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4">
+          <ModalOverlay label="Resume saved match" className="fixed inset-0 z-[60] bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4">
             <div className="bg-white rounded-3xl p-5 max-w-xs w-full shadow-2xl space-y-4 animate-in zoom-in-95 duration-150 text-center">
               <div className="w-14 h-14 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
                 <Activity className="w-7 h-7" />
@@ -199,7 +200,7 @@ const MainContainer: React.FC = () => {
                 </button>
               </div>
             </div>
-          </div>
+          </ModalOverlay>
         )}
 
         {/* Modals Container inside Phone Frame */}

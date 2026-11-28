@@ -1,3 +1,4 @@
+import { ModalOverlay } from './ModalOverlay';
 import React, { useState, useEffect, useRef } from 'react';
 import { useSquash } from '../context/SquashContext';
 import { GAME_BREAK_SECONDS } from '../utils/scoringEngine';
@@ -556,7 +557,7 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
 
       {/* SAFETY CONFIRMATION MODAL OVERLAY */}
       {confirmActionType && (
-        <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <ModalOverlay label="Confirm match action" onClose={() => setConfirmActionType(null)} className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl p-5 max-w-xs w-full shadow-2xl space-y-4 animate-in zoom-in-95 duration-150 text-center border border-slate-200">
             <div className="w-12 h-12 bg-rose-100 text-rose-600 rounded-2xl flex items-center justify-center mx-auto shadow-xs">
               <AlertTriangle className="w-6 h-6" />
@@ -601,12 +602,12 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
               </button>
             </div>
           </div>
-        </div>
+        </ModalOverlay>
       )}
 
       {/* Decision Modal Popup */}
       {showDecisionModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <ModalOverlay label="Referee decision" onClose={() => setShowDecisionModal(false)} className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl p-5 max-w-xs w-full shadow-2xl space-y-4 animate-in fade-in zoom-in duration-150">
             <div className="text-center">
               <div className="w-12 h-12 bg-amber-100 rounded-full flex items-center justify-center text-amber-600 mx-auto mb-2">
@@ -663,12 +664,12 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
               Cancel
             </button>
           </div>
-        </div>
+        </ModalOverlay>
       )}
 
       {/* SCREEN 1: GAME VICTORY CONGRATULATION MODAL (Static letty_thumbs_up.png) */}
       {isGameWonModalOpen && lastGameWon && !isMatchCompleted && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+        <ModalOverlay label="Game completed" className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl p-5 max-w-sm w-full shadow-2xl space-y-4 text-center animate-in zoom-in-95 duration-200 border border-slate-100">
             {/* Mascot Thumbs Up Artwork (STATIC: no letty-bounce).
                 No colored border/corner badge here — the amber ring read as a meaningless
@@ -718,12 +719,12 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
               </button>
             </div>
           </div>
-        </div>
+        </ModalOverlay>
       )}
 
       {/* SCREEN 2: BETWEEN-GAMES REST BREAK MODAL (Hero Circular Timer + Visual Progress Ring) */}
       {isGameBreakActive && !isMatchCompleted && (
-        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <ModalOverlay label="Between-games interval" className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl p-5 max-w-sm w-full shadow-2xl space-y-4 text-center animate-in zoom-in-95 duration-200 border border-slate-100">
             {/* Minimal Header */}
             <div>
@@ -827,12 +828,12 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
               <ChevronRight className="w-4 h-4 text-amber-400" />
             </button>
           </div>
-        </div>
+        </ModalOverlay>
       )}
 
       {/* MATCH VICTORY MODAL (STATIC: letty_winner.png) */}
       {isMatchCompleted && (
-        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <ModalOverlay label="Match completed" className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl p-5 max-w-sm w-full shadow-2xl space-y-4 text-center animate-in zoom-in-95 duration-200 border border-slate-100">
             {/* Mascot Victory Artwork (STATIC: no letty-bounce) — same reasoning as the
                 Game Won mascot above: no meaningless amber outline, "MATCH CHAMPION" pill
@@ -1002,7 +1003,7 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
               </button>
             </div>
           </div>
-        </div>
+        </ModalOverlay>
       )}
 
       {/* MATCH REPORT DETAIL MODAL */}

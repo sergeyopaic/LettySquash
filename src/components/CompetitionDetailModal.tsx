@@ -1,3 +1,4 @@
+import { ModalOverlay } from './ModalOverlay';
 import React, { useEffect, useRef, useState } from 'react';
 import { useSquash } from '../context/SquashContext';
 import { COMPETITION_FORMATS, COMPETITION_FORMAT_LABELS } from './NewCompetitionModal';
@@ -55,13 +56,7 @@ export const CompetitionDetailModal: React.FC<CompetitionDetailModalProps> = ({
     setActiveGroupIndex(0);
   }, [competitionId]);
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    if (competitionId) window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [competitionId, onClose]);
+  
 
   useEffect(() => {
     activeTabRef.current?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
@@ -382,7 +377,7 @@ export const CompetitionDetailModal: React.FC<CompetitionDetailModalProps> = ({
   };
 
   return (
-    <div
+    <ModalOverlay label="Competition details" onClose={onClose}
       onClick={onClose}
       className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 cursor-pointer"
     >
@@ -405,7 +400,7 @@ export const CompetitionDetailModal: React.FC<CompetitionDetailModalProps> = ({
               </p>
             </div>
           </div>
-          <button
+          <button aria-label="Close dialog"
             onClick={onClose}
             className="p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer flex-shrink-0"
           >
@@ -717,6 +712,6 @@ No fixtures have been generated for this competition yet.
           </div>
         ) : null}
       </div>
-    </div>
+    </ModalOverlay>
   );
 };

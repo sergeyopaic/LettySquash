@@ -1,3 +1,4 @@
+import { ModalOverlay } from './ModalOverlay';
 import React, { useState } from 'react';
 import type { Folder } from '../types/squash';
 import { X, FolderIcon, Check, Plus, RefreshCw } from 'lucide-react';
@@ -54,7 +55,7 @@ export const FolderSelectorModal: React.FC<FolderSelectorModalProps> = ({
   };
 
   return (
-    <div
+    <ModalOverlay label="Choose player folder" onClose={onClose}
       onClick={() => {
         setPendingFolder(null);
         setIsCreating(false);
@@ -75,7 +76,7 @@ export const FolderSelectorModal: React.FC<FolderSelectorModalProps> = ({
               Choose the active folder for your dashboard
             </p>
           </div>
-          <button
+          <button aria-label="Close dialog"
             onClick={() => {
               setPendingFolder(null);
               setIsCreating(false);
@@ -160,6 +161,7 @@ export const FolderSelectorModal: React.FC<FolderSelectorModalProps> = ({
           {isCreating ? (
             <div className="flex items-center space-x-2">
               <input
+                aria-label="New folder name"
                 autoFocus
                 type="text"
                 value={newFolderName}
@@ -186,6 +188,6 @@ export const FolderSelectorModal: React.FC<FolderSelectorModalProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </ModalOverlay>
   );
 };

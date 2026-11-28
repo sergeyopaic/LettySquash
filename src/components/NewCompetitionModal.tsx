@@ -1,3 +1,4 @@
+import { ModalOverlay } from './ModalOverlay';
 import React, { useState, useEffect } from 'react';
 import { useSquash } from '../context/SquashContext';
 import type { CompetitionFormat, Competition, CompetitionFixture, MatchFormat, Player } from '../types/squash';
@@ -262,7 +263,7 @@ export const NewCompetitionModal: React.FC<NewCompetitionModalProps> = ({ isOpen
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 cursor-pointer">
+    <ModalOverlay label="Create competition" onClose={onClose} className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 cursor-pointer">
       <div
         onClick={(e) => e.stopPropagation()}
         className="bg-white rounded-t-3xl sm:rounded-3xl p-5 max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl space-y-4 animate-in slide-in-from-bottom duration-200 cursor-default"
@@ -292,7 +293,7 @@ export const NewCompetitionModal: React.FC<NewCompetitionModalProps> = ({ isOpen
               </span>
             </div>
           </div>
-          <button
+          <button aria-label="Close dialog"
             onClick={onClose}
             className="p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer flex-shrink-0"
           >
@@ -346,6 +347,7 @@ export const NewCompetitionModal: React.FC<NewCompetitionModalProps> = ({ isOpen
               <input
                 type="text"
                 placeholder="e.g. Remuera Rackets Club vs Belmont Squash Club"
+                aria-label="Competition Name"
                 value={competitionName}
                 onChange={(e) => setCompetitionName(e.target.value)}
                 className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-900"
@@ -385,7 +387,7 @@ export const NewCompetitionModal: React.FC<NewCompetitionModalProps> = ({ isOpen
               <div className="grid grid-cols-2 gap-2">
                 {[
                   { pts: 11, label: 'PARS-11', desc: 'Standard scoring' },
-                  { pts: 15, label: 'Traditional-15', desc: 'Some interclub leagues' },
+                  { pts: 15, label: 'PARS-15', desc: 'Some interclub leagues' },
                 ].map((opt) => (
                   <button
                     type="button"
@@ -418,6 +420,7 @@ export const NewCompetitionModal: React.FC<NewCompetitionModalProps> = ({ isOpen
                     </label>
                     <div className="relative">
                       <select
+                        aria-label="Folder A"
                         value={selectedFolderAId}
                         onChange={(e) => {
                           const newAId = e.target.value;
@@ -446,6 +449,7 @@ export const NewCompetitionModal: React.FC<NewCompetitionModalProps> = ({ isOpen
                     </label>
                     <div className="relative">
                       <select
+                        aria-label="Folder B"
                         value={selectedFolderBId}
                         onChange={(e) => {
                           const newBId = e.target.value;
@@ -703,6 +707,6 @@ export const NewCompetitionModal: React.FC<NewCompetitionModalProps> = ({ isOpen
           </form>
         )}
       </div>
-    </div>
+    </ModalOverlay>
   );
 };

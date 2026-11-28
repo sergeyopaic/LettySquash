@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { ModalOverlay } from './ModalOverlay';
+import React, { useState } from 'react';
 import { useSquash } from '../context/SquashContext';
 import { COMPETITION_FORMATS, COMPETITION_FORMAT_LABELS } from './NewCompetitionModal';
 import { formatMatchDateGroup } from '../utils/dateUtils';
@@ -15,13 +16,7 @@ export const CompetitionsListModal: React.FC<CompetitionsListModalProps> = ({ is
   const { competitions, setCompetitionStatus, deleteCompetition, folders } = useSquash();
   const [statusFilter, setStatusFilter] = useState<CompetitionStatus>('ACTIVE');
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    if (isOpen) window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  
 
   if (!isOpen) return null;
 
@@ -33,7 +28,7 @@ export const CompetitionsListModal: React.FC<CompetitionsListModalProps> = ({ is
   const archivedCount = competitions.filter((c) => c.status === 'COMPLETED').length;
 
   return (
-    <div
+    <ModalOverlay label="Competitions" onClose={onClose}
       onClick={onClose}
       className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 cursor-pointer"
     >
@@ -49,7 +44,7 @@ export const CompetitionsListModal: React.FC<CompetitionsListModalProps> = ({ is
             </div>
             <h2 className="text-lg font-black text-slate-900">Competitions</h2>
           </div>
-          <button
+          <button aria-label="Close dialog"
             onClick={onClose}
             className="p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
           >
@@ -174,6 +169,6 @@ export const CompetitionsListModal: React.FC<CompetitionsListModalProps> = ({ is
           </div>
         )}
       </div>
-    </div>
+    </ModalOverlay>
   );
 };

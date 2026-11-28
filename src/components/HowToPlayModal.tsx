@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { ModalOverlay } from './ModalOverlay';
+import React, { useState } from 'react';
 import { X, Award, ShieldAlert, Play, CheckCircle2, AlertTriangle, HelpCircle, RefreshCw, Target, Flame } from 'lucide-react';
 import { SquashBallIcon } from './DashboardView';
 import { FrontWallDiagram, CourtPlanDiagram, BoastDiagram } from './SquashCourtDiagrams';
@@ -14,22 +15,12 @@ type GuideTab = 'BASICS' | 'MATCH_RULES' | 'SERVICE' | 'APPEALS';
 export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose, openNewMatch }) => {
   const [activeTab, setActiveTab] = useState<GuideTab>('BASICS');
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-    }
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  
 
   if (!isOpen) return null;
 
   return (
-    <div
+    <ModalOverlay label="How to play squash" onClose={onClose}
       onClick={onClose}
       className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 cursor-pointer"
     >
@@ -344,6 +335,6 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose,
           </button>
         </div>
       </div>
-    </div>
+    </ModalOverlay>
   );
 };

@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import { ModalOverlay } from './ModalOverlay';
+import React from 'react';
 import type { Player } from '../types/squash';
 import { useSquash } from '../context/SquashContext';
 // Folder system disabled for now — roster is unified. See the matching note in
@@ -24,17 +25,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
 }) => {
   const { players, matches } = useSquash();
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    if (player) {
-      window.addEventListener('keydown', handleKeyDown);
-    }
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [player, onClose]);
+  
 
   if (!player) return null;
 
@@ -61,7 +52,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
   };
 
   return (
-    <div
+    <ModalOverlay label="Player profile" onClose={onClose}
       onClick={onClose}
       className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 cursor-pointer"
     >
@@ -74,7 +65,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
           <span className="text-xs font-black uppercase tracking-wider text-slate-400">
             Player Profile Card
           </span>
-          <button
+          <button aria-label="Close dialog"
             onClick={onClose}
             className="w-9 h-9 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center -mr-1 cursor-pointer"
           >
@@ -250,6 +241,6 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </ModalOverlay>
   );
 };
