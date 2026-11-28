@@ -19,6 +19,13 @@ test('heavy panels load only when opened and retain focus after delayed loading'
   expect(scripts.some(url => /SettingsModal-/.test(url))).toBe(true);
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
+  // A later keyboard opener must not inherit the previous pointer target.
+  const next = page.getByRole('button', { name: 'New Match', exact: true });
+  await next.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'New match', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(next).toBeFocused();
 });
 
 test('failed panel download leaves the app usable', async ({ page }) => {

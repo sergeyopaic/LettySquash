@@ -1,4 +1,4 @@
-import { ModalFocusOrigin } from './modalFocusContext';
+import { ModalFocusOrigin, getModalOpener } from './modalFocusContext';
 import React, { useContext, useEffect, useRef } from 'react';
 
 const overlays: HTMLElement[] = [];
@@ -26,7 +26,7 @@ interface ModalOverlayProps extends React.HTMLAttributes<HTMLDivElement> {
 export const ModalOverlay: React.FC<ModalOverlayProps> = ({ label, onClose, className, children, ...props }) => {
   const root = useRef<HTMLDivElement>(null);
   const inheritedTrigger = useContext(ModalFocusOrigin);
-  const trigger = useRef(inheritedTrigger === undefined ? (document.activeElement instanceof HTMLElement ? document.activeElement : null) : inheritedTrigger);
+  const trigger = useRef(inheritedTrigger === undefined ? getModalOpener() : inheritedTrigger);
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {

@@ -1,10 +1,10 @@
-import { ModalFocusOrigin } from './modalFocusContext';
+import { ModalFocusOrigin, getModalOpener } from './modalFocusContext';
 import React, { Component, Suspense, lazy } from 'react';
 import { ModalOverlay } from './ModalOverlay';
 
 class PanelBoundary extends Component<{ onClose: () => void; children: React.ReactNode }, { failed: boolean }> {
   state = { failed: false };
-  private opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  private opener = getModalOpener();
   static getDerivedStateFromError() { return { failed: true }; }
   render() {
     const content = this.state.failed ? <ModalOverlay label="Panel unavailable" onClose={this.props.onClose} className="fixed inset-0 z-[90] bg-slate-950/70 flex items-center justify-center p-4">
