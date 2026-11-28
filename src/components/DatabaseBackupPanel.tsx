@@ -1,15 +1,17 @@
+import { downloadStorageRecovery, getStorageRecoveryRecords } from '../utils/storageRecovery';
 import React, { useEffect, useRef, useState } from 'react';
 import { useSquash } from '../context/SquashContext';
 import { downloadBackup, MAX_BACKUP_BYTES, parseBackup, type DatabaseBackup } from '../utils/backupUtils';
 
 export const DatabaseBackupPanel: React.FC = () => {
-  const { players, matches, exportDatabaseBackup, restoreDatabaseBackup } = useSquash();
+  const { players, matches, loadIssues, exportDatabaseBackup, restoreDatabaseBackup } = useSquash();
   const input = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<{ backup: DatabaseBackup; contents: string; name: string } | null>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [offlineReady, setOfflineReady] = useState(false);
+  const [hasRecovery] = useState(() => getStorageRecoveryRecords(loadIssues).length > 0);
   useEffect(() => {
     if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
     let disposed = false;
@@ -69,6 +71,14 @@ export const DatabaseBackupPanel: React.FC = () => {
           {busy ? 'Checking backup…' : 'Choose backup file'}
         </button>
       </div>
+      {hasRecovery && <div className="p-3 bg-amber-50 border border-amber-200 rounded-2xl space-y-2">
+        <h3 className="font-bold text-slate-900">Original recovery records</h3>
+        <p className="text-slate-700">Download original records retained after a loading error. These files are for repair, include private player notes, and cannot be restored here as a normal backup.</p>
+        <button type="button" onClick={() => {
+          try { downloadStorageRecovery(loadIssues); setError(''); }
+          catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not download recovery records.'); }
+        }} className="w-full rounded-xl border border-amber-400 text-amber-950 font-bold px-3 py-3">Download recovery records</button>
+      </div>}
       {preview && (
         <div className="border border-amber-300 bg-amber-50 rounded-2xl p-3 space-y-3" role="region" aria-label="Backup preview">
           <h3 className="font-black text-slate-900">Replace this device’s data?</h3>

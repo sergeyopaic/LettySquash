@@ -1,3 +1,4 @@
+import { StorageRecoveryNotice } from './components/StorageRecoveryNotice';
 import { rememberModalPointer, clearModalPointer } from './components/modalFocusContext';
 import { StorageStatusBanner } from './components/StorageStatusBanner';
 import { SettingsModal, AddPlayerModal, PlayerProfileModal, NewMatchModal, NewCompetitionModal, CompetitionsListModal, CompetitionDetailModal, MatchDetailModal, AdvancedStatsModal, HowToPlayModal, HowToUseAppModal } from './components/DeferredDialogs';
@@ -16,7 +17,7 @@ import type { Player } from './types/squash';
 import { Smartphone, Monitor, Wifi, Signal, BatteryMedium, Activity } from 'lucide-react';
 
 const MainContainer: React.FC = () => {
-  const { activeMatchState, getMatchById, cancelActiveMatch, hasStorageError } = useSquash();
+  const { activeMatchState, getMatchById, cancelActiveMatch, hasStorageError, savedDataNeedsReview } = useSquash();
 
   // Folder system disabled for now — roster is unified across the app. See the matching
   // note in DashboardView.tsx to re-enable (this state, and every activeFolder prop pass
@@ -109,8 +110,9 @@ const MainContainer: React.FC = () => {
         )}
 
         {/* Scrollable View Content with Unified #F1F5F9 Background */}
+        <StorageRecoveryNotice />
         <StorageStatusBanner />
-        <OfflineUpdateBanner hasActiveMatch={!!activeMatchState} hasUnsavedChanges={hasStorageError} />
+        <OfflineUpdateBanner hasActiveMatch={!!activeMatchState} hasUnsavedChanges={hasStorageError || savedDataNeedsReview} />
         <div className="flex-1 overflow-y-auto app-bg-gradient relative">
           {activeTab === 'home' && (
             <DashboardView
