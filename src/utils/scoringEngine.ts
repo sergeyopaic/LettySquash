@@ -292,7 +292,7 @@ export const applyUndo = (activeMatchState: LiveMatchState): LiveMatchState => {
     // whatever it actually was right before that point, instead of leaving it silently
     // paused now that the match is back to IN_PROGRESS with nothing on screen to explain
     // why the clock isn't running.
-    isTimerRunning: lastState.isTimerRunningBefore,
+    isTimerRunning: undonePointWonAGame ? lastState.isTimerRunningBefore : activeMatchState.isTimerRunning,
     isGameWonModalOpen: false,
     isGameBreakActive: false,
     isGameBreakPaused: false,
