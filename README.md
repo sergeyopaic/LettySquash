@@ -70,7 +70,7 @@ Then open the address Vite prints (http://localhost:5173 by default).
 | `npm run preview` | Serve the production build locally |
 | `npm run lint` | Run Oxlint |
 | `npm test` | Run scoring, storage, names and tournament regression tests |
-| `npm run test:e2e` | Build and test the app in Chromium (install with `npx playwright install chromium` first) |
+| `npm run test:e2e` | Build and test in Chromium and WebKit (install with `npx playwright install chromium webkit` first) |
 
 ## Project notes
 

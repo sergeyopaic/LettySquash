@@ -1,3 +1,4 @@
+import { rememberModalPointer, clearModalPointer } from './components/modalFocusContext';
 import { StorageStatusBanner } from './components/StorageStatusBanner';
 import { SettingsModal, AddPlayerModal, PlayerProfileModal, NewMatchModal, NewCompetitionModal, CompetitionsListModal, CompetitionDetailModal, MatchDetailModal, AdvancedStatsModal, HowToPlayModal, HowToUseAppModal } from './components/DeferredDialogs';
 import { ModalOverlay } from './components/ModalOverlay';
@@ -50,7 +51,7 @@ const MainContainer: React.FC = () => {
   const selectedMatch = selectedMatchId ? getMatchById(selectedMatchId) || null : null;
 
   return (
-    <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-0 sm:p-6 font-sans">
+    <div onPointerDownCapture={rememberModalPointer} onKeyDownCapture={clearModalPointer} className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-0 sm:p-6 font-sans">
       {/* Top Device Toggle Bar (for desktop preview) */}
       <div className="hidden sm:flex items-center space-x-3 mb-4 text-xs font-semibold text-slate-400 bg-slate-900/90 backdrop-blur-md px-4 py-2 rounded-full border border-slate-800 shadow-lg">
         <span>Preview Mode:</span>

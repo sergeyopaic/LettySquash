@@ -4,6 +4,8 @@ import { parseBackup } from '../../src/utils/backupUtils';
 test('failed score persistence is visible, exportable and recoverable without losing live points', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   await page.goto('/');
+  // Pin wall time so clock refreshes cannot auto-save between storage recovery and Retry.
+  await page.clock.setFixedTime(await page.evaluate(() => Date.now()));
   await page.getByPlaceholder('Player 1', { exact: true }).fill('Save Alice');
   await page.getByRole('button', { name: 'Create "Save Alice"', exact: true }).click();
   await page.getByPlaceholder('Player 2', { exact: true }).fill('Save Bob');
