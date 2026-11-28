@@ -15,6 +15,7 @@ export const resetGame = (state: LiveMatchState): LiveMatchState => {
     currentServerId: games.at(-1)?.winnerId ?? state.match.initialServerId ?? state.match.player1.id,
     currentServeSide: gameIndex === 1 ? state.match.initialServeSide ?? 'R' : 'R',
     timerSeconds: 0,
+    clockUpdatedAt: undefined,
     isTimerRunning: true,
     isPaused: false,
     isHandout: false,

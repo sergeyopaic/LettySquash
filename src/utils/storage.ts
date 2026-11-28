@@ -38,6 +38,7 @@ const isHistory = (value: unknown) => object(value) && (value.type === 'DECISION
 export const isLiveMatch = (value: unknown): value is LiveMatchState | null => value === null || (object(value)
   && isMatch(value.match) && number(value.currentGameIndex) && value.currentGameIndex >= 1
   && number(value.p1CurrentScore) && number(value.p2CurrentScore) && number(value.timerSeconds)
+  && (value.clockUpdatedAt === undefined || number(value.clockUpdatedAt))
   && [value.match.player1.id, value.match.player2.id].includes(String(value.currentServerId))
   && ['L', 'R'].includes(String(value.currentServeSide)) && list(value.history, isHistory)
   && list(value.pointLog, isPoint) && list(value.decisions, isDecision)

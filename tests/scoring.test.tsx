@@ -19,6 +19,90 @@ function setup(format: MatchFormat = 'BEST_OF_3', target = 11, gap = true, handi
 }
 
 describe('live squash scoring', () => {
+  it('catches up immediately after the screen locks without receiving timer callbacks', () => {
+    const { state } = setup();
+    vi.setSystemTime(Date.now() + 5 * 60 * 1000 + 450);
+    act(() => window.dispatchEvent(new Event('pageshow')));
+    expect(state().timerSeconds).toBe(300);
+    expect(state().match.totalDurationSeconds).toBe(300);
+    act(() => window.dispatchEvent(new Event('focus')));
+    expect(state().timerSeconds).toBe(300);
+  });
+  it('settles locked-screen time before a game-winning point', () => {
+    const { point, state } = setup();
+    point(undefined, 10);
+    vi.setSystemTime(Date.now() + 93000);
+    point();
+    expect(state().match.games[0].durationSeconds).toBe(93);
+    expect(state().match.totalDurationSeconds).toBe(93);
+    expect(state().timerSeconds).toBe(0);
+  });
+  it('does not count locked-screen time while manually paused', () => {
+    const { result, state } = setup();
+    vi.setSystemTime(Date.now() + 12500);
+    act(() => result.current.toggleTimer());
+    expect(state().timerSeconds).toBe(12);
+    vi.setSystemTime(Date.now() + 3600000);
+    act(() => window.dispatchEvent(new Event('focus')));
+    expect(state().timerSeconds).toBe(12);
+    act(() => result.current.toggleTimer());
+    vi.setSystemTime(Date.now() + 3000);
+    act(() => document.dispatchEvent(new Event('visibilitychange')));
+    expect(state().timerSeconds).toBe(15);
+  });
+  it('restores running elapsed time after the page was closed', () => {
+    const { state, unmount } = setup();
+    expect(state().timerSeconds).toBe(0);
+    unmount();
+    vi.setSystemTime(Date.now() + 180000);
+    const restored = renderHook(() => useSquash(), { wrapper });
+    expect(restored.result.current.activeMatchState!.timerSeconds).toBe(180);
+    expect(restored.result.current.activeMatchState!.match.totalDurationSeconds).toBe(180);
+  });
+  it('preserves fractional seconds across frequent points and decisions', () => {
+    const { result, point, p1, state } = setup();
+    for (let i = 0; i < 5; i++) {
+      vi.setSystemTime(Date.now() + 250);
+      point();
+      act(() => result.current.recordDecision(p1.id, 'YES_LET'));
+    }
+    expect(state().timerSeconds).toBe(1);
+    expect(state().match.totalDurationSeconds).toBe(1);
+  });
+  it('resumes from the exact end of a break that expired while the screen was locked', () => {
+    const { result, point, state } = setup();
+    point(undefined, 11);
+    act(() => result.current.proceedToGameBreak());
+    vi.setSystemTime(Date.now() + 150000);
+    act(() => window.dispatchEvent(new Event('pageshow')));
+    expect(state().isGameBreakActive).toBe(false);
+    expect(state().gameBreakTimerSeconds).toBe(0);
+    expect(state().timerSeconds).toBe(30);
+    expect(state().match.totalDurationSeconds).toBe(30);
+  });
+  it('does not consume a paused break or the game-won screen in the background', () => {
+    const { result, point, state } = setup();
+    point(undefined, 11);
+    vi.setSystemTime(Date.now() + 60000);
+    act(() => window.dispatchEvent(new Event('focus')));
+    expect(state().timerSeconds).toBe(0);
+    act(() => result.current.proceedToGameBreak());
+    vi.setSystemTime(Date.now() + 30000);
+    act(() => result.current.toggleGameBreakPause());
+    expect(state().gameBreakTimerSeconds).toBe(90);
+    vi.setSystemTime(Date.now() + 600000);
+    act(() => window.dispatchEvent(new Event('pageshow')));
+    expect(state().gameBreakTimerSeconds).toBe(90);
+    expect(state().timerSeconds).toBe(0);
+  });
+  it('starts a new clock epoch even when restarting within the first second', () => {
+    const { result, state } = setup();
+    vi.setSystemTime(Date.now() + 900);
+    act(() => result.current.resetWholeMatch());
+    vi.setSystemTime(Date.now() + 200);
+    act(() => window.dispatchEvent(new Event('focus')));
+    expect(state().timerSeconds).toBe(0);
+  });
   it('changes server on hand-out and alternates boxes on retained serve', () => {
     const { p1, point, state } = setup();
     point();

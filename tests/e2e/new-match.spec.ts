@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('creates players, applies a jersey palette colour, starts a match and exports a report PNG', async ({ page }) => {
+test('creates players, applies a jersey palette colour, starts a match and exports a report PNG', async ({ page }, testInfo) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/');
@@ -25,6 +25,12 @@ test('creates players, applies a jersey palette colour, starts a match and expor
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^match-.*\.png$/);
   expect(await download.failure()).toBeNull();
-  await download.saveAs('test-results/exported-report.png');
+  const stream = await download.createReadStream();
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+  const png = Buffer.concat(chunks);
+  expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+  expect(png.length).toBeGreaterThan(10000);
+  await testInfo.attach('exported-report', { body: png, contentType: 'image/png' });
   expect(errors).toEqual([]);
 });
