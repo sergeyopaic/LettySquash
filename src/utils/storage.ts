@@ -39,7 +39,8 @@ export const isMatch = (value: unknown): value is SquashMatch => object(value)
   && optionalText(value.winnerId) && optionalText(value.initialServerId) && optionalEnum(value.initialServeSide, ['L', 'R'])
   && optionalText(value.notes) && optionalText(value.competitionId) && optionalNumber(value.fixtureSlot)
   && optionalNumber(value.p1HandicapStart) && optionalNumber(value.p2HandicapStart)
-  && optionalBoolean(value.twoPointGap) && optionalBoolean(value.isRated);
+  && optionalBoolean(value.twoPointGap) && optionalBoolean(value.isRated)
+  && optionalBoolean(value.player1ColorOverride) && optionalBoolean(value.player2ColorOverride);
 
 const isHistory = (value: unknown) => object(value) && (value.type === 'DECISION'
   || (value.type === 'POINT' && number(value.p1Score) && number(value.p2Score) && text(value.serverId)

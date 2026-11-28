@@ -85,6 +85,9 @@ export interface SquashMatch {
   date: string;
   player1: Player;
   player2: Player;
+  // Explicit flags preserve match-only jerseys when the roster profile is edited.
+  player1ColorOverride?: boolean;
+  player2ColorOverride?: boolean;
   p1GamesWon: number;
   p2GamesWon: number;
   games: GameResult[];

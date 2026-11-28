@@ -234,6 +234,24 @@ describe('live squash scoring', () => {
     expect(state().match.player1.avatarBgColor).toBe('#EF4444');
     expect(result.current.players.find(p => p.id === p1.id)!.avatarBgColor).toBe(p1.avatarBgColor);
   });
+  it('preserves match-only jerseys when the roster colour is changed later', () => {
+    const { result, p1, point, state } = setup('SINGLE_GAME');
+    act(() => result.current.updatePlayer(p1.id, { name: 'Renamed Player', avatarBgColor: '#000000' }));
+    expect(state().match.player1.name).toBe('Renamed Player');
+    expect(state().match.player1.avatarBgColor).toBe('#EF4444');
+    point(undefined, 11);
+    act(() => result.current.finishActiveMatch());
+    act(() => result.current.updatePlayer(p1.id, { name: 'Renamed Again', avatarBgColor: '#FFFFFF' }));
+    expect(result.current.matches[0].player1.name).toBe('Renamed Again');
+    expect(result.current.matches[0].player1.avatarBgColor).toBe('#EF4444');
+  });
+  it('updates a default jersey when no match-specific override was chosen', () => {
+    const { result, p1, p2, state } = setup();
+    act(() => result.current.startMatch(p1.id, p2.id, 'SINGLE_GAME', 'FRIENDLY', p1.id, 'R'));
+    act(() => result.current.updatePlayer(p1.id, { name: p1.name, avatarBgColor: '#ABCDEF' }));
+    expect(state().match.player1.avatarBgColor).toBe('#ABCDEF');
+    expect(state().match.player1ColorOverride).toBe(false);
+  });
   it('runs the full two-minute break, supports pause and extra time, then resumes', () => {
     const { result, point, state } = setup();
     point(undefined, 11);

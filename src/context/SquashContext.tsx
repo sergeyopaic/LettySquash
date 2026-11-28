@@ -219,19 +219,22 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       avatarBgColor: updates.avatarBgColor,
       folderId: updates.folderId,
     };
+    const previousColor = players.find(player => player.id === playerId)?.avatarBgColor;
+    const updateSnapshot = (match: SquashMatch): SquashMatch => {
+      const isP1 = match.player1.id === playerId;
+      const isP2 = match.player2.id === playerId;
+      if (!isP1 && !isP2) return match;
+      const preserveP1 = match.player1ColorOverride ?? (match.player1.avatarBgColor !== previousColor);
+      const preserveP2 = match.player2ColorOverride ?? (match.player2.avatarBgColor !== previousColor);
+      return { ...match,
+        player1: isP1 ? { ...match.player1, ...patch, avatarBgColor: preserveP1 ? match.player1.avatarBgColor : patch.avatarBgColor } : match.player1,
+        player2: isP2 ? { ...match.player2, ...patch, avatarBgColor: preserveP2 ? match.player2.avatarBgColor : patch.avatarBgColor } : match.player2,
+        player1ColorOverride: isP1 ? preserveP1 : match.player1ColorOverride,
+        player2ColorOverride: isP2 ? preserveP2 : match.player2ColorOverride };
+    };
     setPlayers((prev) => prev.map((p) => (p.id === playerId ? { ...p, ...patch } : p)));
-    setMatches((prev) =>
-      prev.map((m) => {
-        const isP1 = m.player1 && m.player1.id === playerId;
-        const isP2 = m.player2 && m.player2.id === playerId;
-        if (!isP1 && !isP2) return m;
-        return {
-          ...m,
-          player1: isP1 ? { ...m.player1, ...patch } : m.player1,
-          player2: isP2 ? { ...m.player2, ...patch } : m.player2,
-        };
-      })
-    );
+    setMatches(previous => previous.map(updateSnapshot));
+    setActiveMatchState(previous => previous ? { ...previous, match: updateSnapshot(previous.match) } : previous);
   };
 
   const deletePlayer = (id: string) => {
@@ -305,6 +308,8 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       date: new Date().toISOString(),
       player1: p1,
       player2: p2,
+      player1ColorOverride: !!player1Color,
+      player2ColorOverride: !!player2Color,
       p1GamesWon: 0,
       p2GamesWon: 0,
       games: [],

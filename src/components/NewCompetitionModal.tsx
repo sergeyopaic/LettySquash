@@ -53,7 +53,7 @@ export const COMPETITION_FORMATS: {
   {
     id: 'INTERCLUB_4VS4',
     title: 'Interclub 4 vs 4',
-    desc: 'Official Club vs Club team fixture. 4 players per club matched 1vs1.',
+    desc: 'Club vs Club team fixture. 4 players per club matched 1vs1.',
     icon: <Zap className="w-5 h-5 text-amber-400" />,
   },
   {
@@ -77,7 +77,7 @@ export const COMPETITION_FORMATS: {
   {
     id: 'DOUBLE_ELIMINATION',
     title: 'Double Elimination',
-    desc: 'Knockout bracket with Winners and Losers brackets.',
+    desc: 'Winners and Losers brackets with one decisive Grand Final (no reset final).',
     icon: <Shield className="w-5 h-5 text-indigo-500" />,
   },
 ];
@@ -288,7 +288,7 @@ export const NewCompetitionModal: React.FC<NewCompetitionModalProps> = ({ isOpen
                 {step === 'FORMAT' ? 'Create Competition' : selectedFormatMeta?.title || 'Competition Rules'}
               </h2>
               <span className="text-[10px] font-bold text-amber-600 block mt-0.5">
-                {step === 'FORMAT' ? 'Official WSF / NZ Squash Formats' : 'Step 2 of 2 — Rules & Participants'}
+                {step === 'FORMAT' ? 'Competition Formats' : 'Step 2 of 2 — Rules & Participants'}
               </span>
             </div>
           </div>

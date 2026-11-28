@@ -1,6 +1,7 @@
 import type { Competition, SquashMatch } from '../types/squash';
 import { getMatchMode } from './matchModeUtils';
 import { formatFullDateTime, formatMatchDuration } from './dateUtils';
+import { getMatchPointCount } from './matchUtils';
 
 // Background artwork (see public/assets/match_report_*.jpeg) — Letty high-fiving an
 // opponent mascot over an empty stretch of court. Unlike the old match_import.jpg, none
@@ -373,7 +374,7 @@ export const renderMatchExportCanvas = async ({
   ctx.fillText(`${formatFullDateTime(match.date)}   ·   ${formatLabel}`, centerX, creamBox.y + 455);
 
   // --- Four stat boxes below the panel (was two, oversized) ---
-  const totalRallies = games.reduce((acc, g) => acc + (g.p1Score ?? 0) + (g.p2Score ?? 0), 0);
+  const totalPoints = getMatchPointCount(match);
   const decisions = match.decisions || [];
 
   const rowY = creamBox.y + creamBox.h + 20;
@@ -382,7 +383,7 @@ export const renderMatchExportCanvas = async ({
   const boxW = (creamBox.w - boxGap * 3) / 4;
   const stats: [string, string][] = [
     [formatMatchDuration(match.totalDurationSeconds || 0), 'Duration'],
-    [String(totalRallies), 'Total Points'],
+    [String(totalPoints), 'Total Points'],
     [String(games.length), 'Games Played'],
     [String(decisions.length), 'Appeals'],
   ];

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useSquash } from '../context/SquashContext';
 import { GAME_BREAK_SECONDS } from '../utils/scoringEngine';
 import { getScoreboardName } from '../utils/playerNameUtils';
+import { getMatchRallyCount } from '../utils/matchUtils';
 import { LettyBanner } from './LettyBanner';
 import { MatchDetailModal } from './MatchDetailModal';
 import type { DecisionType, GameResult, Player } from '../types/squash';
@@ -976,7 +977,7 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
                           : 'Single Game'}
                       </span>
                       <span>•</span>
-                      <span>{match.games.reduce((acc, g) => acc + g.p1Score + g.p2Score, 0)} rallies</span>
+                      <span>{getMatchRallyCount(match)} rallies</span>
                     </div>
                   </div>
                 </>
@@ -1007,7 +1008,7 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
       {/* MATCH REPORT DETAIL MODAL */}
       {isReportModalOpen && (
         <MatchDetailModal
-          match={match}
+          match={{ ...match, pointLog: activeMatchState.pointLog }}
           onClose={() => setIsReportModalOpen(false)}
         />
       )}

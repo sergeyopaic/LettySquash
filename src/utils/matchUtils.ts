@@ -1,4 +1,20 @@
-import type { SquashMatch } from '../types/squash';
+import type { GameResult, SquashMatch } from '../types/squash';
+
+export const getEarnedGamePoints = (match: SquashMatch, game: GameResult): { p1: number; p2: number } => ({
+  p1: Math.max(0, game.p1Score - (match.p1HandicapStart ?? 0)),
+  p2: Math.max(0, game.p2Score - (match.p2HandicapStart ?? 0)),
+});
+
+/** Awarded points exclude a handicap's head start; lets add rallies but no points. */
+export const getMatchPointCount = (match: SquashMatch): number => match.games.reduce((sum, game) => {
+  const points = getEarnedGamePoints(match, game);
+  return sum + points.p1 + points.p2;
+}, 0);
+
+export const getMatchRallyCount = (match: SquashMatch): number => {
+  const gameNumbers = new Set(match.games.map(game => game.gameNumber));
+  return getMatchPointCount(match) + match.decisions.filter(decision => decision.decision === 'YES_LET' && gameNumbers.has(decision.gameIndex)).length;
+};
 
 /**
  * Single source of truth for "who won this match" — prefers the explicit winnerId,
