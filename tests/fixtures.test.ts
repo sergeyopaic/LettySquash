@@ -82,3 +82,30 @@ describe('standings and ratings', () => {
     expect(ratings.p1.rating + ratings.p2.rating).toBeCloseTo(2000);
   });
 });
+
+
+describe('imported rating identifiers', () => {
+  it.each(['__proto__', 'constructor', 'toString'])('ignores a removed historical participant named %s without inherited-property lookup', id => {
+    const inherited = ({} as Record<string, object>)[id];
+    const saved = ['rating', 'ratedMatches'].map(key => [key, Object.getOwnPropertyDescriptor(inherited, key)] as const);
+    let rating: number | undefined; let ratedMatches: number | undefined;
+    try {
+      const values = computeClubRatings([player('p2')], [result(id, 'p2', 1)]);
+      rating = values.p2.rating; ratedMatches = values.p2.ratedMatches;
+      for (const [key, descriptor] of saved) expect(Object.getOwnPropertyDescriptor(inherited, key)).toEqual(descriptor);
+    } finally {
+      for (const [key, descriptor] of saved) {
+        if (descriptor) Object.defineProperty(inherited, key, descriptor);
+        else Reflect.deleteProperty(inherited, key);
+      }
+    }
+    expect(rating).toBe(1000);
+    expect(ratedMatches).toBe(0);
+  });
+  it.each(['__proto__', 'constructor', 'toString'])('stores a registered participant named %s as its own rating entry', id => {
+    const values = computeClubRatings([player(id), player('p2')], [result(id, 'p2', 1)]);
+    expect(Object.hasOwn(values, id)).toBe(true);
+    expect(values[id].ratedMatches).toBe(1);
+    expect(Number.isFinite(values[id].rating)).toBe(true);
+  });
+});

@@ -43,7 +43,8 @@ export const computeClubRatings = (
   players: Player[],
   matches: SquashMatch[]
 ): Record<string, ClubRatingEntry> => {
-  const ratings: Record<string, ClubRatingEntry> = {};
+  // Imported IDs must never resolve inherited Object properties as player entries.
+  const ratings: Record<string, ClubRatingEntry> = Object.create(null);
   players.forEach((p) => {
     ratings[p.id] = { playerId: p.id, rating: seedRating(p), ratedMatches: 0 };
   });
