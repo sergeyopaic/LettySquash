@@ -77,6 +77,7 @@ test('appeals, Undo, restart confirmation and reload work through the UI', async
 });
 
 test('game win, two-minute interval, match win and saved history', async ({ page }) => {
+  await page.clock.setFixedTime(await page.evaluate(() => Date.now()));
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   for (let i = 0; i < 11; i++) await page.getByTestId('score-player-1').click();
@@ -99,15 +100,18 @@ test('game win, two-minute interval, match win and saved history', async ({ page
 test('recovers elapsed time after suspended callbacks, focus and reload', async ({ page }) => {
   const now = await page.evaluate(() => Date.now());
   await page.clock.install({ time: now });
-  await page.clock.setSystemTime(now + 5 * 60 * 1000);
+  await page.clock.pauseAt(now + 1000);
+  const baseline = await page.evaluate(() => JSON.parse(localStorage.getItem('letty_squash_database_v1')!).data.activeMatchState);
+  const format = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+  await page.clock.setSystemTime(baseline.clockUpdatedAt + 5 * 60 * 1000);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await expect(page.getByRole('timer', { name: 'Game time' })).toHaveText('05:00');
-  await page.clock.setSystemTime(now + 7 * 60 * 1000);
+  await expect(page.getByRole('timer', { name: 'Game time' })).toHaveText(format(baseline.timerSeconds + 300));
+  await page.clock.setSystemTime(baseline.clockUpdatedAt + 7 * 60 * 1000);
   await page.reload();
   await page.getByRole('button', { name: /Resume Match/i }).click();
-  await expect(page.getByRole('timer', { name: 'Game time' })).toHaveText('07:00');
+  await expect(page.getByRole('timer', { name: 'Game time' })).toHaveText(format(baseline.timerSeconds + 420));
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('letty_squash_database_v1')!).data.activeMatchState);
-  expect(saved.match.totalDurationSeconds).toBe(420);
+  expect(saved.match.totalDurationSeconds).toBe(baseline.match.totalDurationSeconds + 420);
 });
 
 test('manual pause excludes time spent with suspended callbacks', async ({ page }) => {
