@@ -1,3 +1,4 @@
+import { StorageStatusBanner } from './components/StorageStatusBanner';
 import { SettingsModal, AddPlayerModal, PlayerProfileModal, NewMatchModal, NewCompetitionModal, CompetitionsListModal, CompetitionDetailModal, MatchDetailModal, AdvancedStatsModal, HowToPlayModal, HowToUseAppModal } from './components/DeferredDialogs';
 import { ModalOverlay } from './components/ModalOverlay';
 import React, { useState } from 'react';
@@ -14,7 +15,7 @@ import type { Player } from './types/squash';
 import { Smartphone, Monitor, Wifi, Signal, BatteryMedium, Activity } from 'lucide-react';
 
 const MainContainer: React.FC = () => {
-  const { activeMatchState, getMatchById, cancelActiveMatch } = useSquash();
+  const { activeMatchState, getMatchById, cancelActiveMatch, hasStorageError } = useSquash();
 
   // Folder system disabled for now — roster is unified across the app. See the matching
   // note in DashboardView.tsx to re-enable (this state, and every activeFolder prop pass
@@ -107,7 +108,8 @@ const MainContainer: React.FC = () => {
         )}
 
         {/* Scrollable View Content with Unified #F1F5F9 Background */}
-        <OfflineUpdateBanner hasActiveMatch={!!activeMatchState} />
+        <StorageStatusBanner />
+        <OfflineUpdateBanner hasActiveMatch={!!activeMatchState} hasUnsavedChanges={hasStorageError} />
         <div className="flex-1 overflow-y-auto app-bg-gradient relative">
           {activeTab === 'home' && (
             <DashboardView

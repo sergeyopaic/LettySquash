@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 
-export const OfflineUpdateBanner: React.FC<{ hasActiveMatch: boolean }> = ({ hasActiveMatch }) => {
+export const OfflineUpdateBanner: React.FC<{ hasActiveMatch: boolean; hasUnsavedChanges?: boolean }> = ({ hasActiveMatch, hasUnsavedChanges = false }) => {
   const [waiting, setWaiting] = useState<ServiceWorker | null>(null);
   useEffect(() => {
     if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
@@ -31,7 +31,7 @@ export const OfflineUpdateBanner: React.FC<{ hasActiveMatch: boolean }> = ({ has
   }, []);
 
   const applyUpdate = () => {
-    if (!waiting || hasActiveMatch) return;
+    if (!waiting || hasActiveMatch || hasUnsavedChanges) return;
     navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true });
     waiting.postMessage({ type: 'APPLY_UPDATE' });
   };
@@ -39,8 +39,8 @@ export const OfflineUpdateBanner: React.FC<{ hasActiveMatch: boolean }> = ({ has
   if (!waiting) return null;
   return (
     <div role="status" className="bg-amber-50 border-b border-amber-200 px-4 py-3 text-xs text-slate-900 flex items-center gap-3">
-      <p className="flex-1">{hasActiveMatch ? 'An update is ready. Save or abandon your match before updating.' : 'An update is ready. Your saved data will be kept.'}</p>
-      <button type="button" disabled={hasActiveMatch} onClick={applyUpdate} className="bg-slate-900 text-white font-bold rounded-xl px-3 py-2 disabled:opacity-40">Update Letty</button>
+      <p className="flex-1">{hasUnsavedChanges ? 'An update is ready. Save your changes successfully before updating.' : hasActiveMatch ? 'An update is ready. Save or abandon your match before updating.' : 'An update is ready. Your saved data will be kept.'}</p>
+      <button type="button" disabled={hasActiveMatch || hasUnsavedChanges} onClick={applyUpdate} className="bg-slate-900 text-white font-bold rounded-xl px-3 py-2 disabled:opacity-40">Update Letty</button>
     </div>
   );
 };

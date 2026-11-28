@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, render, renderHook } from '@testing-library/react';
+import { act, cleanup, render, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SquashProvider, useSquash } from '../src/context/SquashContext';
 import { INITIAL_MATCHES, INITIAL_PLAYERS, INITIAL_COMPETITIONS, INITIAL_FOLDERS } from '../src/data/mockData';
@@ -42,4 +42,25 @@ it('can render the provider and live banner when the browser blocks storage', ()
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('Blocked', 'SecurityError'); });
   const view = render(<SquashProvider><LettyBanner variant="match" customMessage="Still running" /></SquashProvider>);
   expect(view.getByText('Still running')).toBeTruthy();
+});
+
+
+it('reports failed ordinary writes, retains live changes and retries the latest snapshot', () => {
+  const { result } = renderHook(() => useSquash(), { wrapper });
+  const before = localStorage.getItem('letty_squash_database_v1');
+  const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('Full', 'QuotaExceededError'); });
+  act(() => result.current.addPlayer('Unsaved Referee'));
+  expect(result.current.hasStorageError).toBe(true);
+  expect(result.current.players[0].name).toBe('Unsaved Referee');
+  expect(localStorage.getItem('letty_squash_database_v1')).toBe(before);
+  const leaving = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(leaving);
+  expect(leaving.defaultPrevented).toBe(true);
+  write.mockRestore();
+  act(() => result.current.retrySave());
+  expect(result.current.hasStorageError).toBe(false);
+  expect(JSON.parse(localStorage.getItem('letty_squash_database_v1')!).data.players[0].name).toBe('Unsaved Referee');
+  const safeToLeave = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(safeToLeave);
+  expect(safeToLeave.defaultPrevented).toBe(false);
 });

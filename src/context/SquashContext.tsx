@@ -95,6 +95,8 @@ interface SquashContextType {
   }) => Competition;
   setCompetitionStatus: (competitionId: string, status: CompetitionStatus) => void;
   deleteCompetition: (competitionId: string) => void;
+  hasStorageError: boolean;
+  retrySave: () => void;
   exportDatabaseBackup: () => string;
   restoreDatabaseBackup: (contents: string) => void;
 }
@@ -127,10 +129,23 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setRawActiveMatchState(previous => updateClockedMatch(previous, action, now));
   }, []);
 
-  useEffect(() => {
-    try { saveDatabase({ players, matches, competitions, folders, settings, activeMatchState }); }
-    catch (error) { console.warn('Letty Squash: failed to save database.', error); }
+  const [hasStorageError, setHasStorageError] = useState(false);
+  const retrySave = React.useCallback(() => {
+    try {
+      saveDatabase({ players, matches, competitions, folders, settings, activeMatchState });
+      setHasStorageError(false);
+    } catch (error) {
+      setHasStorageError(true);
+      console.warn('Letty Squash: failed to save database.', error);
+    }
   }, [players, matches, competitions, folders, settings, activeMatchState]);
+  useEffect(retrySave, [retrySave]);
+  useEffect(() => {
+    if (!hasStorageError) return;
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warnBeforeLeaving);
+    return () => window.removeEventListener('beforeunload', warnBeforeLeaving);
+  }, [hasStorageError]);
 
   const exportDatabaseBackup = () => createBackup({ players, matches, competitions, folders, settings, activeMatchState });
   const restoreDatabaseBackup = (contents: string) => {
@@ -512,6 +527,8 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         addCompetition,
         setCompetitionStatus,
         deleteCompetition,
+        hasStorageError,
+        retrySave,
         exportDatabaseBackup,
         restoreDatabaseBackup,
       }}
