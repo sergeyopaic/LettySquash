@@ -1,3 +1,4 @@
+import { ModalOverlay } from './ModalOverlay';
 import React, { useState } from 'react';
 import { X, Smartphone, Play, RotateCcw, ShieldAlert, RefreshCw, MoreVertical } from 'lucide-react';
 
@@ -13,7 +14,7 @@ export const HowToUseAppModal: React.FC<HowToUseAppModalProps> = ({ isOpen, onCl
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <ModalOverlay label="How to use Letty" onClose={onClose} className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div className="bg-white rounded-t-3xl sm:rounded-3xl p-5 max-w-md w-full max-h-[88vh] overflow-y-auto shadow-2xl space-y-4 animate-in slide-in-from-bottom duration-200">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -260,6 +261,6 @@ export const HowToUseAppModal: React.FC<HowToUseAppModalProps> = ({ isOpen, onCl
           </button>
         </div>
       </div>
-    </div>
+    </ModalOverlay>
   );
 };

@@ -1,3 +1,4 @@
+import { ModalOverlay } from './ModalOverlay';
 import React, { useState, useEffect, useRef } from 'react';
 import type { SquashMatch, GameResult, Player } from '../types/squash';
 import { useSquash } from '../context/SquashContext';
@@ -45,17 +46,7 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
   const [activeRallyKey, setActiveRallyKey] = useState<string | null>(null);
   const [isExportPickerOpen, setIsExportPickerOpen] = useState<boolean>(false);
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    if (match) {
-      window.addEventListener('keydown', handleKeyDown);
-    }
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [match, onClose]);
+
 
   if (!match) return null;
 
@@ -135,7 +126,7 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
 
   return (
     <>
-    <div
+    <ModalOverlay label="Match scorecard" onClose={onClose}
       onClick={onClose}
       className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 cursor-pointer"
     >
@@ -627,7 +618,7 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </ModalOverlay>
 
     {isExportPickerOpen && (
       <ExportPhotoPickerModal

@@ -1,3 +1,4 @@
+import { ModalOverlay } from './ModalOverlay';
 import React, { useEffect, useRef, useState } from 'react';
 import type { Competition, SquashMatch } from '../types/squash';
 import {
@@ -45,13 +46,7 @@ export const ExportPhotoPickerModal: React.FC<ExportPhotoPickerModalProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isBusy = Boolean(sendingUrl) || isProcessingPhoto;
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    if (match) window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [match, onClose]);
+
 
   useEffect(() => {
     if (!match) return;
@@ -130,7 +125,7 @@ export const ExportPhotoPickerModal: React.FC<ExportPhotoPickerModalProps> = ({
   const navyIndex = TEMPLATE_IDS.length - 1;
 
   return (
-    <div
+    <ModalOverlay label="Export match photo" onClose={onClose}
       onClick={onClose}
       className="fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 cursor-pointer"
     >
@@ -143,7 +138,7 @@ export const ExportPhotoPickerModal: React.FC<ExportPhotoPickerModalProps> = ({
             <h2 className="text-lg font-black text-slate-900">Choose a Style</h2>
             <p className="text-xs text-slate-500 mt-0.5">Pick a background for the match photo</p>
           </div>
-          <button
+          <button aria-label="Close dialog"
             onClick={onClose}
             className="w-9 h-9 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center -mr-1 cursor-pointer"
           >
@@ -231,6 +226,6 @@ export const ExportPhotoPickerModal: React.FC<ExportPhotoPickerModalProps> = ({
           </span>
         </button>
       </div>
-    </div>
+    </ModalOverlay>
   );
 };

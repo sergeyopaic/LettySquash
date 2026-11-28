@@ -154,3 +154,10 @@
   padding: 0 12px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
 }
+
+/* Keep long referee dialogs usable on short landscape screens. */
+.letty-modal > :first-child {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

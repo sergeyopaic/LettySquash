@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { ModalOverlay } from './ModalOverlay';
+import React, { useEffect, useId, useState } from 'react';
 import { useSquash } from '../context/SquashContext';
 import type { Handedness, Player } from '../types/squash';
 import { X, UserPlus, Pencil } from 'lucide-react';
@@ -18,6 +19,7 @@ interface AddPlayerModalProps {
 }
 
 export const AddPlayerModal: React.FC<AddPlayerModalProps> = ({ isOpen, onClose, editingPlayer }) => {
+  const fieldId = useId();
   const { addPlayer, updatePlayer } = useSquash();
   const isEditMode = Boolean(editingPlayer);
 
@@ -80,7 +82,7 @@ export const AddPlayerModal: React.FC<AddPlayerModalProps> = ({ isOpen, onClose,
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <ModalOverlay label="Player profile editor" onClose={onClose} className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div className="bg-white rounded-t-3xl sm:rounded-3xl p-5 max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl space-y-4 animate-in slide-in-from-bottom duration-200">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div className="flex items-center space-x-2">
@@ -91,7 +93,7 @@ export const AddPlayerModal: React.FC<AddPlayerModalProps> = ({ isOpen, onClose,
               {isEditMode ? 'Edit Player Profile' : 'New Player Profile'}
             </h2>
           </div>
-          <button
+          <button aria-label="Close dialog"
             onClick={onClose}
             className="p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100"
           >
@@ -101,10 +103,11 @@ export const AddPlayerModal: React.FC<AddPlayerModalProps> = ({ isOpen, onClose,
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1">
-            <label className="text-xs font-bold text-slate-600 block">Full Name</label>
+            <label htmlFor={`${fieldId}-name`} className="text-xs font-bold text-slate-600 block">Full Name</label>
             <input
               type="text"
               placeholder="e.g. Liam Walker"
+              id={`${fieldId}-name`}
               value={name}
               maxLength={MAX_PLAYER_NAME_LENGTH}
               onChange={(e) => setName(e.target.value)}
@@ -116,10 +119,11 @@ export const AddPlayerModal: React.FC<AddPlayerModalProps> = ({ isOpen, onClose,
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-bold text-slate-600 block">Nickname (optional)</label>
+            <label htmlFor={`${fieldId}-nickname`} className="text-xs font-bold text-slate-600 block">Nickname (optional)</label>
             <input
               type="text"
               placeholder="e.g. Squashinator"
+              id={`${fieldId}-nickname`}
               value={nickname}
               maxLength={MAX_NICKNAME_LENGTH}
               onChange={(e) => setNickname(e.target.value)}
@@ -135,6 +139,7 @@ export const AddPlayerModal: React.FC<AddPlayerModalProps> = ({ isOpen, onClose,
               <button
                 type="button"
                 onClick={() => setHandedness('Right')}
+                aria-pressed={handedness === 'Right'}
                 className={`flex-1 p-2.5 rounded-xl border text-xs font-bold transition-all ${
                   handedness === 'Right'
                     ? 'border-amber-500 bg-amber-50 text-amber-950'
@@ -146,6 +151,7 @@ export const AddPlayerModal: React.FC<AddPlayerModalProps> = ({ isOpen, onClose,
               <button
                 type="button"
                 onClick={() => setHandedness('Left')}
+                aria-pressed={handedness === 'Left'}
                 className={`flex-1 p-2.5 rounded-xl border text-xs font-bold transition-all ${
                   handedness === 'Left'
                     ? 'border-amber-500 bg-amber-50 text-amber-950'
@@ -178,9 +184,10 @@ export const AddPlayerModal: React.FC<AddPlayerModalProps> = ({ isOpen, onClose,
 
           {/* Notes */}
           <div className="space-y-1">
-            <label className="text-xs font-bold text-slate-600 block">Notes (optional)</label>
+            <label htmlFor={`${fieldId}-notes`} className="text-xs font-bold text-slate-600 block">Notes (optional)</label>
             <textarea
               placeholder="e.g. Plays left-wall drops well"
+              id={`${fieldId}-notes`}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={2}
@@ -196,6 +203,8 @@ export const AddPlayerModal: React.FC<AddPlayerModalProps> = ({ isOpen, onClose,
                 <button
                   type="button"
                   key={c}
+                  aria-label={`Avatar color ${c}`}
+                  aria-pressed={selectedColor === c}
                   onClick={() => setSelectedColor(c)}
                   className={`w-7 h-7 rounded-full transition-transform ${
                     selectedColor === c ? 'scale-125 ring-2 ring-slate-900 ring-offset-2' : 'hover:scale-110'
@@ -214,6 +223,6 @@ export const AddPlayerModal: React.FC<AddPlayerModalProps> = ({ isOpen, onClose,
           </button>
         </form>
       </div>
-    </div>
+    </ModalOverlay>
   );
 };
