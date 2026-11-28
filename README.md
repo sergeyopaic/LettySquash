@@ -26,7 +26,7 @@ and share a result card when it's over. Letty the otter keeps you company.
 - **Match photo** — export a result card to share: four mascot backgrounds, a plain
   navy one, or your own photo behind the score.
 - **Players** — profiles with handedness, matches played, win/loss record, win rate
-  and rating. Group players into folders.
+  and rating, with optional nicknames and notes.
 - **Built-in guides** — how to play squash and how to use the app.
 - **Works offline** — after the first online visit finishes preparing offline
   files (check Settings → Data), the app can start without a network connection.
@@ -52,7 +52,7 @@ The screenshots show the demo data the app starts with.
 On a desktop the app is shown inside an iPhone frame; a switch at the top changes
 it to fullscreen.
 
-The `ios/` folder holds a SwiftUI version of the app.
+The `ios/` folder contains an older SwiftUI prototype requiring separate Xcode validation.
 
 ## Run it locally
 
