@@ -138,10 +138,8 @@ export const CompetitionDetailModal: React.FC<CompetitionDetailModalProps> = ({
 
   const handleStartFixture = (fixture: CompetitionFixture) => {
     if (hasLiveMatch || isArchived) return;
-    // TODO(backend): once real auth exists, only the two fixture participants and a
-    // manager/owner of either club should be allowed to start/edit this match — see
-    // BACKEND_ARCHITECTURE.md. There's no access control at all yet, so anyone using the
-    // app can referee any fixture; fine for now, not fine once real clubs are onboarded.
+    // Future club storage must authorize the assigned referee/organizer on the server.
+    // See CLUB_STORAGE_PROPOSAL.md; player accounts are not required for refereeing.
     startMatch(
       fixture.player1Id,
       fixture.player2Id,

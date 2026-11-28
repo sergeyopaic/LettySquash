@@ -261,6 +261,14 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const deletePlayer = (id: string) => {
+    if (activeMatchState && [activeMatchState.match.player1.id, activeMatchState.match.player2.id].includes(id)) {
+      alert('This player is in the active match. Finish or abandon it before deleting the profile.');
+      return;
+    }
+    if (competitions.some(competition => competition.status === 'ACTIVE' && competition.participantIds.includes(id))) {
+      alert('This player belongs to an active competition. Archive or delete that competition before deleting the profile.');
+      return;
+    }
     setPlayers((prev) => prev.filter((p) => p.id !== id));
   };
 
@@ -311,11 +319,23 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     p1HandicapStart: number = 0,
     p2HandicapStart: number = 0
   ) => {
-    const foundP1 = players.find((p) => p.id === player1Id) || players[0];
-    const foundP2 = players.find((p) => p.id === player2Id) || players.find((p) => p.id !== foundP1?.id) || players[1];
+    if (activeMatchState) {
+      alert('A match is already active. Finish or abandon it before starting another one.');
+      return;
+    }
+    const foundP1 = players.find((p) => p.id === player1Id);
+    const foundP2 = players.find((p) => p.id === player2Id);
 
     if (!foundP1 || !foundP2 || foundP1.id === foundP2.id) {
-      alert('Please add at least 2 players before starting a match!');
+      alert('Choose two different players who are still in the roster before starting a match.');
+      return;
+    }
+
+    if (!Number.isSafeInteger(targetPoints) || targetPoints < 1
+      || ![p1HandicapStart, p2HandicapStart].every(value => Number.isSafeInteger(value) && value >= 0 && value < targetPoints)
+      || !['L', 'R'].includes(serveSide)
+      || (initialServerId && ![foundP1.id, foundP2.id].includes(initialServerId))) {
+      alert('The match rules or starting server are invalid. Check the setup before starting.');
       return;
     }
 
@@ -352,7 +372,8 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       fixtureSlot,
     };
 
-    setActiveMatchState({
+    // A batched double submission also keeps the first accepted match.
+    setActiveMatchState(previous => previous ?? {
       match: newMatch,
       currentGameIndex: 1,
       p1CurrentScore: p1HandicapStart,
@@ -489,12 +510,20 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const setCompetitionStatus = (competitionId: string, status: CompetitionStatus) => {
+    if (activeMatchState?.match.competitionId === competitionId && status === 'COMPLETED') {
+      alert('Finish or abandon the active match before archiving its competition.');
+      return;
+    }
     setCompetitions((prev) =>
       prev.map((c) => (c.id === competitionId ? { ...c, status } : c))
     );
   };
 
   const deleteCompetition = (competitionId: string) => {
+    if (activeMatchState?.match.competitionId === competitionId) {
+      alert('Finish or abandon the active match before deleting its competition.');
+      return;
+    }
     setCompetitions((prev) => prev.filter((c) => c.id !== competitionId));
   };
 
