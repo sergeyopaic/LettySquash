@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { SquashProvider, useSquash } from './context/SquashContext';
+import { SingleTabGuard } from './components/SingleTabGuard';
 import { DashboardView } from './components/DashboardView';
 import { ScoreboardView } from './components/ScoreboardView';
 import { PlayersView } from './components/PlayersView';
@@ -298,8 +299,10 @@ const MainContainer: React.FC = () => {
 
 export default function App() {
   return (
-    <SquashProvider>
-      <MainContainer />
-    </SquashProvider>
+    <SingleTabGuard>
+      <SquashProvider>
+        <MainContainer />
+      </SquashProvider>
+    </SingleTabGuard>
   );
 }
