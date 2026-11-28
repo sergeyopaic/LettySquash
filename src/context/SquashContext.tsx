@@ -1,3 +1,4 @@
+import type { StorageLoadIssue } from '../utils/storage';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import type {
   Player,
@@ -15,7 +16,7 @@ import type {
   CompetitionFixture,
   Folder,
 } from '../types/squash';
-import { loadDatabase, saveDatabase } from '../utils/database';
+import { loadDatabaseWithDiagnostics, saveDatabase } from '../utils/database';
 import { createBackup, parseBackup, prepareRestoredDatabase } from '../utils/backupUtils';
 import { computePlayerStats } from '../utils/folderUtils';
 import { normalizePlayerName, validatePlayerName } from '../utils/playerNameUtils';
@@ -95,6 +96,9 @@ interface SquashContextType {
   }) => Competition;
   setCompetitionStatus: (competitionId: string, status: CompetitionStatus) => void;
   deleteCompetition: (competitionId: string) => void;
+  savedDataNeedsReview: boolean;
+  loadIssues: StorageLoadIssue[];
+  acceptFallbackData: () => void;
   hasStorageError: boolean;
   retrySave: () => void;
   exportDatabaseBackup: () => string;
@@ -104,7 +108,9 @@ interface SquashContextType {
 const SquashContext = createContext<SquashContextType | undefined>(undefined);
 
 export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [initialDatabase] = useState(loadDatabase);
+  const [initialLoad] = useState(loadDatabaseWithDiagnostics);
+  const initialDatabase = initialLoad.data;
+  const [savedDataNeedsReview, setSavedDataNeedsReview] = useState(initialLoad.issues.length > 0);
   const [players, setPlayers] = useState<Player[]>(initialDatabase.players);
   const [matches, setMatches] = useState<SquashMatch[]>(initialDatabase.matches);
   const [competitions, setCompetitions] = useState<Competition[]>(initialDatabase.competitions);
@@ -131,6 +137,7 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const [hasStorageError, setHasStorageError] = useState(false);
   const retrySave = React.useCallback(() => {
+    if (savedDataNeedsReview) return;
     try {
       saveDatabase({ players, matches, competitions, folders, settings, activeMatchState });
       setHasStorageError(false);
@@ -138,14 +145,14 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setHasStorageError(true);
       console.warn('Letty Squash: failed to save database.', error);
     }
-  }, [players, matches, competitions, folders, settings, activeMatchState]);
+  }, [players, matches, competitions, folders, settings, activeMatchState, savedDataNeedsReview]);
   useEffect(retrySave, [retrySave]);
   useEffect(() => {
-    if (!hasStorageError) return;
+    if (!hasStorageError && !savedDataNeedsReview) return;
     const warnBeforeLeaving = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
     window.addEventListener('beforeunload', warnBeforeLeaving);
     return () => window.removeEventListener('beforeunload', warnBeforeLeaving);
-  }, [hasStorageError]);
+  }, [hasStorageError, savedDataNeedsReview]);
 
   const exportDatabaseBackup = () => createBackup({ players, matches, competitions, folders, settings, activeMatchState });
   const restoreDatabaseBackup = (contents: string) => {
@@ -154,6 +161,7 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     // leaves both the previous database and the current screen unchanged.
     try { saveDatabase(restored); }
     catch { throw new Error('Could not save the restored database. Storage may be full or blocked. Nothing was changed.'); }
+    setSavedDataNeedsReview(false);
     previousGames.current = restored.activeMatchState?.match.games.length ?? 0;
     setPlayers(restored.players);
     setMatches(restored.matches);
@@ -527,6 +535,9 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         addCompetition,
         setCompetitionStatus,
         deleteCompetition,
+        savedDataNeedsReview,
+        loadIssues: initialLoad.issues,
+        acceptFallbackData: () => setSavedDataNeedsReview(false),
         hasStorageError,
         retrySave,
         exportDatabaseBackup,

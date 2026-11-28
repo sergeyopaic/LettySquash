@@ -80,8 +80,10 @@ export const isCompetition = (value: unknown): value is Competition => object(va
 
 export const arrayOf = <T,>(valid: (value: unknown) => value is T) => (value: unknown): value is T[] => list(value, valid);
 
+export interface StorageLoadIssue { key: string; raw: string | null }
+
 /** Invalid data is retained for recovery before the app writes fallback state. */
-export const loadFromStorage = <T,>(key: string, fallback: T, valid: (value: unknown) => value is T): T => {
+export const loadFromStorage = <T,>(key: string, fallback: T, valid: (value: unknown) => value is T, onIssue?: (issue: StorageLoadIssue) => void): T => {
   let saved: string | null = null;
   try {
     saved = localStorage.getItem(key);
@@ -91,8 +93,13 @@ export const loadFromStorage = <T,>(key: string, fallback: T, valid: (value: unk
     return parsed;
   } catch (error) {
     try {
-      if (saved !== null && localStorage.getItem(`${key}_recovery`) === null) localStorage.setItem(`${key}_recovery`, saved);
+      if (saved !== null) {
+        const first = localStorage.getItem(`${key}_recovery`);
+        if (first === null) localStorage.setItem(`${key}_recovery`, saved);
+        else if (first !== saved) localStorage.setItem(`${key}_recovery_latest`, saved);
+      }
     } catch { /* Storage may be blocked or full. */ }
+    onIssue?.({ key, raw: saved });
     console.warn(`Letty Squash: failed to load "${key}", using defaults.`, error);
     return fallback;
   }

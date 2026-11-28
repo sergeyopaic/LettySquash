@@ -63,11 +63,11 @@ export const prepareRestoredDatabase = (data: DatabaseSnapshot, now = Date.now()
     isTimerRunning: false, isGameBreakPaused: !!data.activeMatchState.isGameBreakActive } : null,
 });
 
-export const downloadBackup = (contents: string): void => {
+export const downloadBackup = (contents: string, filename = `letty-squash-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json`): void => {
   const url = URL.createObjectURL(new Blob([contents], { type: 'application/json' }));
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = `letty-squash-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+  anchor.download = filename;
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();

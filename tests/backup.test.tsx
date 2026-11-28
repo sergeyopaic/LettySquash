@@ -186,3 +186,54 @@ describe('backup record consistency', () => {
       expect(localStorage.getItem(DATABASE_KEY)).toBe(before);
     });
 });
+
+
+describe('damaged database protection', () => {
+  it('does not overwrite unreadable saved data until fallback is explicitly accepted', () => {
+    const raw = '{damaged original'; localStorage.setItem(DATABASE_KEY, raw);
+    const { result } = renderHook(() => useSquash(), { wrapper });
+    expect(result.current.savedDataNeedsReview).toBe(true);
+    expect(result.current.loadIssues).toEqual([{ key: DATABASE_KEY, raw }]);
+    act(() => result.current.addPlayer('Pending player'));
+    act(() => result.current.retrySave());
+    expect(localStorage.getItem(DATABASE_KEY)).toBe(raw);
+    act(() => result.current.acceptFallbackData());
+    expect(result.current.savedDataNeedsReview).toBe(false);
+    expect(JSON.parse(localStorage.getItem(DATABASE_KEY)!).data.players[0].name).toBe('Pending player');
+    expect(localStorage.getItem(`${DATABASE_KEY}_recovery`)).toBe(raw);
+  });
+  it('protects newer database versions from automatic downgrade writes', () => {
+    const future = JSON.stringify({ version: 99, data: { futureField: 'preserve me' } });
+    localStorage.setItem(DATABASE_KEY, future);
+    const { result } = renderHook(() => useSquash(), { wrapper });
+    expect(result.current.savedDataNeedsReview).toBe(true);
+    expect(localStorage.getItem(DATABASE_KEY)).toBe(future);
+    expect(localStorage.getItem(`${DATABASE_KEY}_recovery`)).toBe(future);
+  });
+  it('an explicitly confirmed restore resolves recovery mode without accepting fallback', () => {
+    localStorage.setItem(DATABASE_KEY, '{broken');
+    const { result } = renderHook(() => useSquash(), { wrapper });
+    const snapshot = data(); snapshot.players = snapshot.players.slice(0, 2); snapshot.matches = []; snapshot.competitions = [];
+    act(() => result.current.restoreDatabaseBackup(createBackup(snapshot)));
+    expect(result.current.savedDataNeedsReview).toBe(false);
+    expect(result.current.players).toHaveLength(2);
+    expect(loadDatabase()).toEqual(snapshot);
+    expect(localStorage.getItem(`${DATABASE_KEY}_recovery`)).toBe('{broken');
+  });
+  it('keeps the first and latest damaged versions when recovery already existed', () => {
+    localStorage.setItem(`${DATABASE_KEY}_recovery`, '{first damaged');
+    localStorage.setItem(DATABASE_KEY, '{latest damaged');
+    const { result } = renderHook(() => useSquash(), { wrapper });
+    act(() => result.current.acceptFallbackData());
+    expect(localStorage.getItem(`${DATABASE_KEY}_recovery`)).toBe('{first damaged');
+    expect(localStorage.getItem(`${DATABASE_KEY}_recovery_latest`)).toBe('{latest damaged');
+  });
+  it('retains the current raw value in memory if a recovery copy cannot be written', () => {
+    localStorage.setItem(DATABASE_KEY, '{broken');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('Full', 'QuotaExceededError'); });
+    const { result } = renderHook(() => useSquash(), { wrapper });
+    expect(result.current.loadIssues[0].raw).toBe('{broken');
+    expect(result.current.savedDataNeedsReview).toBe(true);
+    expect(localStorage.getItem(DATABASE_KEY)).toBe('{broken');
+  });
+});

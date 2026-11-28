@@ -1,6 +1,6 @@
 import type { AppSettings, Competition, Folder, LiveMatchState, Player, SquashMatch } from '../types/squash';
 import { INITIAL_COMPETITIONS, INITIAL_FOLDERS, INITIAL_MATCHES, INITIAL_PLAYERS } from '../data/mockData';
-import { arrayOf, isCompetition, isFolder, isLiveMatch, isMatch, isPlayer, isSettings, loadFromStorage } from './storage';
+import { arrayOf, isCompetition, isFolder, isLiveMatch, isMatch, isPlayer, isSettings, loadFromStorage, type StorageLoadIssue } from './storage';
 
 export interface DatabaseSnapshot {
   players: Player[];
@@ -29,18 +29,22 @@ const isStoredDatabase = (value: unknown): value is StoredDatabase => !!value &&
   && (value as StoredDatabase).version === 1 && isDatabaseSnapshot((value as StoredDatabase).data);
 
 /** Old keys remain intact during migration. Only the single snapshot is written now. */
-export const loadDatabase = (): DatabaseSnapshot => {
-  const stored = loadFromStorage<StoredDatabase | null>(DATABASE_KEY, null, (value): value is StoredDatabase | null => isStoredDatabase(value));
-  if (stored) return stored.data;
-  return {
-    players: loadFromStorage('letty_squash_players_v5', INITIAL_PLAYERS, arrayOf(isPlayer)),
-    matches: loadFromStorage('letty_squash_matches_v7', INITIAL_MATCHES, arrayOf(isMatch)),
-    competitions: loadFromStorage('letty_squash_competitions_v4', INITIAL_COMPETITIONS, arrayOf(isCompetition)),
-    folders: loadFromStorage('letty_squash_folders_v1', INITIAL_FOLDERS, arrayOf(isFolder)),
-    settings: loadFromStorage('letty_squash_settings_v2', DEFAULT_SETTINGS, isSettings),
-    activeMatchState: loadFromStorage<LiveMatchState | null>('letty_squash_active_match_v1', null, isLiveMatch),
-  };
+export const loadDatabaseWithDiagnostics = (): { data: DatabaseSnapshot; issues: StorageLoadIssue[] } => {
+  const issues: StorageLoadIssue[] = [];
+  const read = <T,>(key: string, fallback: T, valid: (value: unknown) => value is T) => loadFromStorage(key, fallback, valid, issue => issues.push(issue));
+  const stored = read<StoredDatabase | null>(DATABASE_KEY, null, (value): value is StoredDatabase | null => isStoredDatabase(value));
+  if (stored) return { data: stored.data, issues };
+  return { issues, data: {
+    players: read('letty_squash_players_v5', INITIAL_PLAYERS, arrayOf(isPlayer)),
+    matches: read('letty_squash_matches_v7', INITIAL_MATCHES, arrayOf(isMatch)),
+    competitions: read('letty_squash_competitions_v4', INITIAL_COMPETITIONS, arrayOf(isCompetition)),
+    folders: read('letty_squash_folders_v1', INITIAL_FOLDERS, arrayOf(isFolder)),
+    settings: read('letty_squash_settings_v2', DEFAULT_SETTINGS, isSettings),
+    activeMatchState: read<LiveMatchState | null>('letty_squash_active_match_v1', null, isLiveMatch),
+  } };
 };
+
+export const loadDatabase = (): DatabaseSnapshot => loadDatabaseWithDiagnostics().data;
 
 /** setItem replaces one value atomically; a quota failure cannot leave half a restore. */
 export const saveDatabase = (data: DatabaseSnapshot): void => {
