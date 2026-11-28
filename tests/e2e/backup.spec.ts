@@ -44,7 +44,7 @@ test('exports the whole database, previews a restore, cancels safely and persist
   await input.setInputFiles(file(createBackup(replacement())));
   await page.screenshot({ path: 'test-results/backup-preview-320.png', fullPage: true });
   await page.getByRole('button', { name: 'Replace data and restore' }).click();
-  await expect(page.getByRole('status')).toContainText('Backup restored');
+  await expect(page.getByRole('status').filter({ hasText: 'Backup restored' })).toBeVisible();
   const restored = await page.evaluate(() => JSON.parse(localStorage.getItem('letty_squash_database_v1')!).data);
   expect(restored.players).toHaveLength(2);
   expect(restored.matches).toEqual([]);

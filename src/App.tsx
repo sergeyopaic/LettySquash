@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { SquashProvider, useSquash } from './context/SquashContext';
 import { SingleTabGuard } from './components/SingleTabGuard';
+import { OfflineUpdateBanner } from './components/OfflineUpdateBanner';
 import { DashboardView } from './components/DashboardView';
 import { ScoreboardView } from './components/ScoreboardView';
 import { PlayersView } from './components/PlayersView';
@@ -115,6 +116,7 @@ const MainContainer: React.FC = () => {
         )}
 
         {/* Scrollable View Content with Unified #F1F5F9 Background */}
+        <OfflineUpdateBanner hasActiveMatch={!!activeMatchState} />
         <div className="flex-1 overflow-y-auto app-bg-gradient relative">
           {activeTab === 'home' && (
             <DashboardView

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useSquash } from '../context/SquashContext';
 import { downloadBackup, MAX_BACKUP_BYTES, parseBackup, type DatabaseBackup } from '../utils/backupUtils';
 
@@ -9,6 +9,13 @@ export const DatabaseBackupPanel: React.FC = () => {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [offlineReady, setOfflineReady] = useState(false);
+  useEffect(() => {
+    if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+    let disposed = false;
+    void navigator.serviceWorker.ready.then(() => { if (!disposed) setOfflineReady(true); });
+    return () => { disposed = true; };
+  }, []);
 
   const exportBackup = () => {
     setError('');
@@ -44,6 +51,11 @@ export const DatabaseBackupPanel: React.FC = () => {
 
   return (
     <div className="space-y-3 text-xs">
+      {import.meta.env.PROD && 'serviceWorker' in navigator && (
+        <p role="status" aria-label="Offline availability" className="text-slate-600 px-1">
+          {offlineReady ? 'Offline startup is ready on this device.' : 'Preparing offline startup. Keep Letty open while online.'}
+        </p>
+      )}
       <div className="p-3 bg-slate-50 rounded-2xl space-y-2">
         <h3 className="font-bold text-slate-900">Back up your database</h3>
         <p className="text-slate-600">Save players, match history, competitions, folders, settings and any active match to a file. Keep it somewhere safe; it includes player notes.</p>
