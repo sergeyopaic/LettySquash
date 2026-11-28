@@ -400,6 +400,7 @@ export const CompetitionDetailModal: React.FC<CompetitionDetailModalProps> = ({
               <h2 className="text-base font-black text-slate-900 truncate">{competition.name}</h2>
               <p className="text-[10px] text-slate-500 font-semibold">
                 {COMPETITION_FORMAT_LABELS[competition.format] || competition.format}
+                {isDoubleElim && ' • Single Grand Final, no reset'}
                 {competition.status === 'COMPLETED' && ' • Archived'}
               </p>
             </div>

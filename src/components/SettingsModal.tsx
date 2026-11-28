@@ -137,7 +137,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="grid grid-cols-2 gap-2">
                 {[
                   { pts: 11, label: 'PARS-11', desc: 'Standard scoring' },
-                  { pts: 15, label: 'Traditional-15', desc: 'Some interclub leagues' },
+                  { pts: 15, label: 'PARS-15', desc: 'Some interclub leagues' },
                 ].map((opt) => (
                   <button
                     key={opt.pts}

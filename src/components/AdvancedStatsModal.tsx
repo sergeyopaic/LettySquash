@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useSquash } from '../context/SquashContext';
 import type { Folder } from '../types/squash';
 import { getPlayersForFolder, getMatchesForFolder } from '../utils/folderUtils';
+import { getEarnedGamePoints } from '../utils/matchUtils';
 import { X, Trophy, Flame, Target, Activity, MapPin } from 'lucide-react';
 
 interface AdvancedStatsModalProps {
@@ -29,12 +30,13 @@ export const AdvancedStatsModal: React.FC<AdvancedStatsModalProps> = ({ isOpen, 
     folderMatches.forEach((m) => {
       if (m.status === 'COMPLETED') {
         m.games.forEach((g) => {
+          const points = getEarnedGamePoints(m, g);
           if (m.player1.id === p.id) {
-            totalPointsScored += g.p1Score;
-            totalPointsConceded += g.p2Score;
+            totalPointsScored += points.p1;
+            totalPointsConceded += points.p2;
           } else if (m.player2.id === p.id) {
-            totalPointsScored += g.p2Score;
-            totalPointsConceded += g.p1Score;
+            totalPointsScored += points.p2;
+            totalPointsConceded += points.p1;
           }
         });
       }

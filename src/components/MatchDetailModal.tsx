@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import type { SquashMatch, GameResult, Player } from '../types/squash';
 import { useSquash } from '../context/SquashContext';
+import { calculateGameRallyRibbon, type RallySegment } from '../utils/rallyStatsUtils';
+import { getMatchRallyCount } from '../utils/matchUtils';
 import { getMatchMode } from '../utils/matchModeUtils';
 import { X, ShieldAlert, Calendar, Share2, Printer, Check, User, AlertTriangle, Trophy, ImageDown } from 'lucide-react';
 import { formatFullDateTime, formatMatchDuration, getMatchDurationParts } from '../utils/dateUtils';
@@ -11,16 +13,6 @@ interface MatchDetailModalProps {
   onClose: () => void;
   onSelectPlayerProfile?: (player: Player) => void;
   openCompetitionDetail?: (competitionId: string) => void;
-}
-
-interface RallySegment {
-  idx: number;
-  scorer: 'WINNER' | 'LOSER';
-  winnerScore: number;
-  loserScore: number;
-  diff: number;
-  isHandout: boolean;
-  isGameBall: boolean;
 }
 
 interface GameColumnData {
@@ -34,99 +26,6 @@ interface GameColumnData {
   isEstimated: boolean;
 }
 
-const calculateGameRallyRibbon = (
-  match: SquashMatch,
-  gameNumber: number,
-  isP1Winner: boolean
-): { rallies: RallySegment[]; winnerMaxStreak: number; loserMaxStreak: number; isEstimated: boolean } => {
-  const targetGame = (match.games || []).find((g) => g.gameNumber === gameNumber);
-  if (!targetGame) return { rallies: [], winnerMaxStreak: 0, loserMaxStreak: 0, isEstimated: false };
-
-  const winnerFinal = isP1Winner ? targetGame.p1Score : targetGame.p2Score;
-  const loserFinal = isP1Winner ? targetGame.p2Score : targetGame.p1Score;
-
-  // Real per-point log recorded live during the match (see SquashContext.recordPoint).
-  // Matches recorded before this field existed (e.g. seed data) won't have it — those
-  // fall back to a deterministic estimate below, clearly flagged via `isEstimated`.
-  const gameHistory = (match.pointLog || []).filter((e) => e.gameIndex === gameNumber);
-  const isEstimated = gameHistory.length === 0;
-
-  let rawRallies: { scorer: 'WINNER' | 'LOSER'; isHandout: boolean }[] = [];
-
-  if (gameHistory.length > 0) {
-    rawRallies = gameHistory.map((h) => {
-      const p1Scored = h.scoringPlayerId === (match.player1?.id || 'p1');
-      const scorer = isP1Winner ? (p1Scored ? 'WINNER' : 'LOSER') : (p1Scored ? 'LOSER' : 'WINNER');
-      return { scorer, isHandout: Boolean(h.isHandout) };
-    });
-  } else {
-    // Deterministic simulation based on game score
-    let w = 0;
-    let l = 0;
-    let server: 'WINNER' | 'LOSER' = 'WINNER';
-    while (w < winnerFinal || l < loserFinal) {
-      let scorer: 'WINNER' | 'LOSER';
-      if (w === winnerFinal) scorer = 'LOSER';
-      else if (l === loserFinal) scorer = 'WINNER';
-      else {
-        const wRem = winnerFinal - w;
-        const lRem = loserFinal - l;
-        const pWin = wRem / (wRem + lRem);
-        const pseudoRand = (Math.sin(gameNumber * 100 + rawRallies.length * 13) + 1) / 2;
-        scorer = pseudoRand < pWin ? 'WINNER' : 'LOSER';
-      }
-
-      if (scorer === 'WINNER') w++;
-      else l++;
-
-      const isHandout = scorer !== server;
-      server = scorer;
-      rawRallies.push({ scorer, isHandout });
-    }
-  }
-
-  // Calculate cumulative scores, lead differentials, game balls, and max streaks
-  const rallies: RallySegment[] = [];
-  let wScore = 0;
-  let lScore = 0;
-  let winnerMaxStreak = 0;
-  let loserMaxStreak = 0;
-  let currentWinnerStreak = 0;
-  let currentLoserStreak = 0;
-
-  const gameBallTarget = Math.max(10, (match.targetPoints || 11) - 1);
-
-  rawRallies.forEach((r, i) => {
-    const isGameBall = wScore >= gameBallTarget || lScore >= gameBallTarget;
-
-    if (r.scorer === 'WINNER') {
-      wScore++;
-      currentWinnerStreak++;
-      currentLoserStreak = 0;
-      if (currentWinnerStreak > winnerMaxStreak) winnerMaxStreak = currentWinnerStreak;
-    } else {
-      lScore++;
-      currentLoserStreak++;
-      currentWinnerStreak = 0;
-      if (currentLoserStreak > loserMaxStreak) loserMaxStreak = currentLoserStreak;
-    }
-
-    const diff = Math.abs(wScore - lScore);
-
-    rallies.push({
-      idx: i + 1,
-      scorer: r.scorer,
-      winnerScore: wScore,
-      loserScore: lScore,
-      diff,
-      isHandout: r.isHandout,
-      isGameBall
-    });
-  });
-
-  return { rallies, winnerMaxStreak, loserMaxStreak, isEstimated };
-};
-
 export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
   match,
   onClose,
@@ -135,6 +34,13 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
 }) => {
   const { competitions } = useSquash();
   const [copied, setCopied] = useState<boolean>(false);
+  const [copyFailed, setCopyFailed] = useState(false);
+  const copiedTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    setCopied(false);
+    setCopyFailed(false);
+    return () => { if (copiedTimeout.current) clearTimeout(copiedTimeout.current); };
+  }, [match?.id]);
   const [showRallyFlow, setShowRallyFlow] = useState<boolean>(false);
   const [activeRallyKey, setActiveRallyKey] = useState<string | null>(null);
   const [isExportPickerOpen, setIsExportPickerOpen] = useState<boolean>(false);
@@ -176,21 +82,27 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
   const games = match.games || [];
   const decisions = match.decisions || [];
 
-  const totalRallies = games.reduce((acc, g) => acc + (g.p1Score ?? 0) + (g.p2Score ?? 0), 0);
+  const totalRallies = getMatchRallyCount(match);
   const durationText = formatMatchDuration(match.totalDurationSeconds || 0);
 
   const letsCount = decisions.filter((d) => d.decision === 'YES_LET').length;
   const strokesCount = decisions.filter((d) => d.decision === 'STROKE').length;
   const noLetsCount = decisions.filter((d) => d.decision === 'NO_LET').length;
 
-  const handleCopySummary = () => {
-    const resultLine = isDecided
-      ? `${pWinner.name} def. ${pLoser.name} (${winnerGames}-${loserGames})`
-      : `${pWinner.name} vs ${pLoser.name} (${winnerGames}-${loserGames}) — no result`;
-    const summaryText = `Squash Match Scorecard\n${resultLine}\nDuration: ${durationText} | Rallies: ${totalRallies}\nDate: ${formatFullDateTime(match.date)}`;
-    navigator.clipboard.writeText(summaryText);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const resultLine = isDecided
+    ? `${pWinner.name} def. ${pLoser.name} (${winnerGames}-${loserGames})`
+    : `${pWinner.name} vs ${pLoser.name} (${winnerGames}-${loserGames}) — no result`;
+  const summaryText = `Squash Match Scorecard\n${resultLine}\nDuration: ${durationText} | Rallies: ${totalRallies}\nDate: ${formatFullDateTime(match.date)}`;
+  const handleCopySummary = async () => {
+    setCopied(false);
+    setCopyFailed(false);
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(summaryText);
+      setCopied(true);
+      if (copiedTimeout.current) clearTimeout(copiedTimeout.current);
+      copiedTimeout.current = setTimeout(() => setCopied(false), 2000);
+    } catch { setCopyFailed(true); }
   };
 
   const handlePrint = () => {
@@ -492,6 +404,7 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
           {/* 5. Clean Vertical Match Rally Flow Panel (Opens on [ Rally Flow ] button, hidden in print) */}
           {showRallyFlow && (
             <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3 animate-in fade-in slide-in-from-top-2 duration-200 print:hidden">
+              <p className="text-[10px] text-slate-500">Scored points only. Replayed lets are listed in the referee decisions.</p>
               {/* Legend & Header */}
               <div className="flex items-center justify-between text-[10px] font-bold pb-2.5 border-b border-slate-200 uppercase tracking-wider">
                 <div className="flex items-center space-x-3">
@@ -558,6 +471,7 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
                         return (
                           <div
                             key={idx}
+                            data-testid={`rally-point-${col.gameNumber}-${r.idx}`}
                             onClick={() => setActiveRallyKey(isRallySelected ? null : rallyKey)}
                             style={{ height: '14px' }}
                             className={`w-full transition-all relative cursor-pointer ${
@@ -696,6 +610,13 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
                 <span>Print</span>
               </button>
             </div>
+
+            {copyFailed && (
+              <div className="space-y-2 rounded-xl bg-amber-50 p-3">
+                <p role="alert" className="text-xs text-amber-950">Could not copy automatically. Select and copy the summary below.</p>
+                <textarea aria-label="Match summary text" readOnly value={summaryText} rows={5} onFocus={event => event.currentTarget.select()} className="w-full rounded-lg bg-white border border-amber-200 p-2 text-xs text-slate-900 select-text" />
+              </div>
+            )}
 
             <button
               onClick={onClose}
