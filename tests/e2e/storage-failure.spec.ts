@@ -4,14 +4,13 @@ import { parseBackup } from '../../src/utils/backupUtils';
 test('failed score persistence is visible, exportable and recoverable without losing live points', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   await page.goto('/');
+  // Pin wall time so clock refreshes cannot auto-save between storage recovery and Retry.
+  await page.clock.setFixedTime(await page.evaluate(() => Date.now()));
   await page.getByPlaceholder('Player 1', { exact: true }).fill('Save Alice');
   await page.getByRole('button', { name: 'Create "Save Alice"', exact: true }).click();
   await page.getByPlaceholder('Player 2', { exact: true }).fill('Save Bob');
   await page.getByRole('button', { name: 'Create "Save Bob"', exact: true }).click();
   await page.getByRole('button', { name: 'Start Refereeing', exact: true }).click();
-  // Keep recovery manual: otherwise a clock tick may successfully retry as soon as
-  // storage is restored, legitimately removing the Retry button before the click.
-  await page.getByTitle('Pause Match Timer').click();
   await page.getByTestId('score-player-1').click();
   const before = await page.evaluate(() => localStorage.getItem('letty_squash_database_v1'));
   await page.evaluate(() => {
