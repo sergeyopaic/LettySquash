@@ -56,7 +56,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <h2 className="text-lg font-black text-slate-900">Settings</h2>
           <button aria-label="Close dialog"
             onClick={onClose}
-            className="p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+            className="p-1 rounded-full text-slate-600 hover:text-slate-700 hover:bg-slate-100"
           >
             <X className="w-5 h-5" />
           </button>
@@ -128,7 +128,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     }`}
                   >
                     <p className="text-xs">{f.label}</p>
-                    <p className="text-[9px] text-slate-400 mt-0.5">{f.desc}</p>
+                    <p className="text-[9px] text-slate-600 mt-0.5">{f.desc}</p>
                   </button>
                 ))}
               </div>
@@ -152,7 +152,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     }`}
                   >
                     <p className="text-xs">{opt.label}</p>
-                    <p className="text-[9px] text-slate-400 mt-0.5">{opt.desc}</p>
+                    <p className="text-[9px] text-slate-600 mt-0.5">{opt.desc}</p>
                   </button>
                 ))}
               </div>
@@ -238,7 +238,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="pt-1 text-center">
               <button
                 onClick={handleResetWelcomeBanner}
-                className="text-[11px] font-semibold text-slate-400 hover:text-slate-700 inline-flex items-center space-x-1"
+                className="text-[11px] font-semibold text-slate-600 hover:text-slate-700 inline-flex items-center space-x-1"
               >
                 <RotateCcw className="w-3 h-3" />
                 <span>Restore Welcome Banner</span>

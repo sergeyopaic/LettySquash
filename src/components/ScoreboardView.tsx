@@ -339,8 +339,8 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
             aria-live="polite"
             className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md flex-shrink-0 whitespace-nowrap ${
               lastRallyLog.isHandout
-                ? 'bg-rose-500 text-white shadow-2xs font-extrabold animate-pulse'
-                : 'bg-emerald-500 text-white font-extrabold'
+                ? 'bg-rose-700 text-white shadow-2xs font-extrabold'
+                : 'bg-emerald-700 text-white font-extrabold'
             }`}
           >
             {lastRallyLog.isHandout ? 'hand-out 🔄' : 'serve point 🔥'}
@@ -359,17 +359,7 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
       <div className="grid grid-cols-2 gap-3">
         {/* Player 1 Card */}
         <div
-          role="button"
-          tabIndex={canScore ? 0 : -1}
-          aria-label={`Point to ${match.player1.name}`}
-          aria-disabled={!canScore}
-          data-testid="score-player-1"
-          onKeyDown={event => {
-            if (event.target !== event.currentTarget) return;
-            if (canScore && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); recordPoint(match.player1.id); }
-          }}
-          onClick={() => canScore && recordPoint(match.player1.id)}
-          className={`rounded-3xl p-3.5 py-6 flex flex-col justify-between items-center text-center relative overflow-hidden transition-all duration-150 cursor-pointer ${
+          className={`rounded-3xl relative overflow-hidden transition-all duration-150 cursor-pointer ${
             isP1Serving
               ? 'bg-gradient-to-br from-white via-amber-50/70 to-blue-50/50 ring-2 ring-amber-400 shadow-xl shadow-amber-500/10'
               : 'bg-white/90 border border-slate-200/90 shadow-md hover:border-slate-300'
@@ -379,13 +369,14 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
           {isP1Serving && (
             <button
               type="button"
+              disabled={!canScore}
               onClick={(e) => {
                 e.stopPropagation();
                 toggleServeSide();
               }}
               className={`absolute ${
                 currentServeSide === 'L' ? 'top-2.5 left-2.5' : 'top-2.5 right-2.5'
-              } bg-amber-400 hover:bg-amber-300 text-blue-950 font-black text-[9px] px-2.5 py-0.5 rounded-full uppercase tracking-wider shadow-sm ring-1 ring-amber-500/40 serve-glow animate-pulse z-20 transition-all cursor-pointer active:scale-90 flex items-center space-x-0.5`}
+              } bg-amber-400 hover:bg-amber-300 text-blue-950 font-black text-[9px] px-2.5 py-0.5 rounded-full uppercase tracking-wider shadow-sm ring-1 ring-amber-500/40 serve-glow z-20 transition-all cursor-pointer active:scale-90 flex items-center space-x-0.5`}
               title="Tap to manually switch serve box (Left ↔ Right)"
             >
               <span>{currentServeSide === 'L' ? 'Left' : 'Right'}</span>
@@ -393,39 +384,36 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
             </button>
           )}
 
-          <div className="mt-4 flex flex-col items-center">
-            <div
-              className="w-12 h-12 rounded-full text-white font-bold flex items-center justify-center text-sm shadow-md ring-2 ring-white mb-1"
-              style={{ backgroundColor: match.player1.avatarBgColor }}
-            >
-              {match.player1.name.charAt(0)}
-            </div>
-            <h3 title={match.player1.name} data-testid="score-name-1" className="font-black text-slate-900 text-lg leading-tight line-clamp-2 break-words max-w-full min-h-[2.5em] mt-1">{p1ScoreboardName}</h3>
-          </div>
-
-          {/* GIANT SCORE NUMBER — the Appeal button used to live right here, cramping
-              this into a small card; it now lives in a shared row below the grid
-              (see Appeal Decision Row) so the score digit gets the full card to itself. */}
-          <div className="my-3 py-2 px-4 rounded-2xl bg-white/70 border border-slate-100 shadow-2xs min-w-[100px]">
-            <span className="text-8xl font-black text-slate-900 tracking-tighter leading-none drop-shadow-2xs">
-              {p1CurrentScore}
+          <button type="button" disabled={!canScore}
+            data-testid="score-player-1"
+            onClick={() => recordPoint(match.player1.id)}
+            className="w-full h-full p-3.5 py-6 flex flex-col justify-between items-center text-center rounded-3xl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900"
+          >
+            <span className="mt-4 flex flex-col items-center">
+              <span
+                aria-hidden="true" className="w-12 h-12 rounded-full text-white font-bold flex items-center justify-center text-sm shadow-md ring-2 ring-white mb-1"
+                style={{ backgroundColor: match.player1.avatarBgColor }}
+              >
+                {match.player1.name.charAt(0)}
+              </span>
+              <span title={match.player1.name} data-testid="score-name-1" className="font-black text-slate-900 text-lg leading-tight line-clamp-2 break-words max-w-full min-h-[2.5em] mt-1">{p1ScoreboardName}</span>
             </span>
-          </div>
+
+            {/* GIANT SCORE NUMBER — the Appeal button used to live right here, cramping
+                this into a small card; it now lives in a shared row below the grid
+                (see Appeal Decision Row) so the score digit gets the full card to itself. */}
+            <span className="my-3 py-2 px-4 rounded-2xl bg-white/70 border border-slate-100 shadow-2xs min-w-[100px]">
+              <span className="text-8xl font-black text-slate-900 tracking-tighter leading-none drop-shadow-2xs">
+                {p1CurrentScore}
+              </span>
+            </span>
+            <span className="sr-only">Point to {match.player1.name}</span>
+          </button>
         </div>
 
         {/* Player 2 Card */}
         <div
-          role="button"
-          tabIndex={canScore ? 0 : -1}
-          aria-label={`Point to ${match.player2.name}`}
-          aria-disabled={!canScore}
-          data-testid="score-player-2"
-          onKeyDown={event => {
-            if (event.target !== event.currentTarget) return;
-            if (canScore && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); recordPoint(match.player2.id); }
-          }}
-          onClick={() => canScore && recordPoint(match.player2.id)}
-          className={`rounded-3xl p-3.5 py-6 flex flex-col justify-between items-center text-center relative overflow-hidden transition-all duration-150 cursor-pointer ${
+          className={`rounded-3xl relative overflow-hidden transition-all duration-150 cursor-pointer ${
             !isP1Serving
               ? 'bg-gradient-to-br from-white via-amber-50/70 to-blue-50/50 ring-2 ring-amber-400 shadow-xl shadow-amber-500/10'
               : 'bg-white/90 border border-slate-200/90 shadow-md hover:border-slate-300'
@@ -435,13 +423,14 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
           {!isP1Serving && (
             <button
               type="button"
+              disabled={!canScore}
               onClick={(e) => {
                 e.stopPropagation();
                 toggleServeSide();
               }}
               className={`absolute ${
                 currentServeSide === 'L' ? 'top-2.5 left-2.5' : 'top-2.5 right-2.5'
-              } bg-amber-400 hover:bg-amber-300 text-blue-950 font-black text-[9px] px-2.5 py-0.5 rounded-full uppercase tracking-wider shadow-sm ring-1 ring-amber-500/40 serve-glow animate-pulse z-20 transition-all cursor-pointer active:scale-90 flex items-center space-x-0.5`}
+              } bg-amber-400 hover:bg-amber-300 text-blue-950 font-black text-[9px] px-2.5 py-0.5 rounded-full uppercase tracking-wider shadow-sm ring-1 ring-amber-500/40 serve-glow z-20 transition-all cursor-pointer active:scale-90 flex items-center space-x-0.5`}
               title="Tap to manually switch serve box (Left ↔ Right)"
             >
               <span>{currentServeSide === 'L' ? 'Left' : 'Right'}</span>
@@ -449,22 +438,29 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({ onExitToHome, on
             </button>
           )}
 
-          <div className="mt-4 flex flex-col items-center">
-            <div
-              className="w-12 h-12 rounded-full text-white font-bold flex items-center justify-center text-sm shadow-md ring-2 ring-white mb-1"
-              style={{ backgroundColor: match.player2.avatarBgColor }}
-            >
-              {match.player2.name.charAt(0)}
-            </div>
-            <h3 title={match.player2.name} data-testid="score-name-2" className="font-black text-slate-900 text-lg leading-tight line-clamp-2 break-words max-w-full min-h-[2.5em] mt-1">{p2ScoreboardName}</h3>
-          </div>
-
-          {/* GIANT SCORE NUMBER */}
-          <div className="my-3 py-2 px-4 rounded-2xl bg-white/70 border border-slate-100 shadow-2xs min-w-[100px]">
-            <span className="text-8xl font-black text-slate-900 tracking-tighter leading-none drop-shadow-2xs">
-              {p2CurrentScore}
+          <button type="button" disabled={!canScore}
+            data-testid="score-player-2"
+            onClick={() => recordPoint(match.player2.id)}
+            className="w-full h-full p-3.5 py-6 flex flex-col justify-between items-center text-center rounded-3xl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900"
+          >
+            <span className="mt-4 flex flex-col items-center">
+              <span
+                aria-hidden="true" className="w-12 h-12 rounded-full text-white font-bold flex items-center justify-center text-sm shadow-md ring-2 ring-white mb-1"
+                style={{ backgroundColor: match.player2.avatarBgColor }}
+              >
+                {match.player2.name.charAt(0)}
+              </span>
+              <span title={match.player2.name} data-testid="score-name-2" className="font-black text-slate-900 text-lg leading-tight line-clamp-2 break-words max-w-full min-h-[2.5em] mt-1">{p2ScoreboardName}</span>
             </span>
-          </div>
+
+            {/* GIANT SCORE NUMBER */}
+            <span className="my-3 py-2 px-4 rounded-2xl bg-white/70 border border-slate-100 shadow-2xs min-w-[100px]">
+              <span className="text-8xl font-black text-slate-900 tracking-tighter leading-none drop-shadow-2xs">
+                {p2CurrentScore}
+              </span>
+            </span>
+            <span className="sr-only">Point to {match.player2.name}</span>
+          </button>
         </div>
       </div>
 
