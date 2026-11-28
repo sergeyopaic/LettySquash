@@ -190,6 +190,9 @@ export interface LiveMatchState {
   currentServerId: string;
   currentServeSide: ServeSide;
   timerSeconds: number;
+  // Epoch milliseconds corresponding to the accumulated whole seconds above.
+  // Optional for saved matches created before the wall-clock timer was introduced.
+  clockUpdatedAt?: number;
   isPaused: boolean;
   isTimerRunning?: boolean;
   isGameWonModalOpen?: boolean;

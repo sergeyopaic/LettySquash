@@ -21,6 +21,7 @@ import { computePlayerStats } from '../utils/folderUtils';
 import { normalizePlayerName, validatePlayerName } from '../utils/playerNameUtils';
 import confetti from 'canvas-confetti';
 import { applyPoint, applyDecision, applyUndo, resetGame, restartMatch, GAME_BREAK_SECONDS } from '../utils/scoringEngine';
+import { getClockMode, syncMatchClock, updateClockedMatch, type LiveMatchUpdate } from '../utils/matchClock';
 
 export interface AddPlayerInput {
   nickname?: string;
@@ -147,9 +148,14 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Persisted so an in-progress match (and its point-by-point log) survives a page
   // reload/tab crash instead of being silently lost — previously this was purely
   // in-memory state.
-  const [activeMatchState, setActiveMatchState] = useState<LiveMatchState | null>(() =>
-    loadFromStorage<LiveMatchState | null>(LOCAL_STORAGE_ACTIVE_MATCH, null, isLiveMatch)
-  );
+  const [activeMatchState, setRawActiveMatchState] = useState<LiveMatchState | null>(() => {
+    const saved = loadFromStorage<LiveMatchState | null>(LOCAL_STORAGE_ACTIVE_MATCH, null, isLiveMatch);
+    return saved ? syncMatchClock(saved, Date.now()) : null;
+  });
+  const setActiveMatchState = React.useCallback((action: LiveMatchUpdate) => {
+    const now = Date.now();
+    setRawActiveMatchState(previous => updateClockedMatch(previous, action, now));
+  }, []);
 
   useEffect(() => {
     saveToStorage(LOCAL_STORAGE_PLAYERS, players);
@@ -188,29 +194,25 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setSettings((prev) => ({ ...prev, ...newSettings }));
   };
 
-  const clockMode = activeMatchState?.match.status !== 'IN_PROGRESS' ? null
-    : activeMatchState.isGameBreakActive ? (activeMatchState.isGameBreakPaused ? null : 'break')
-    : activeMatchState.isTimerRunning && !activeMatchState.isGameWonModalOpen ? 'game' : null;
+  const clockMode = activeMatchState ? getClockMode(activeMatchState) : null;
 
   useEffect(() => {
     if (!clockMode) return;
-    const interval = setInterval(() => {
-      setActiveMatchState(prev => {
-        if (!prev || prev.match.status !== 'IN_PROGRESS') return prev;
-        if (clockMode === 'break') {
-          if (!prev.isGameBreakActive || prev.isGameBreakPaused) return prev;
-          const remaining = Math.max(0, (prev.gameBreakTimerSeconds ?? GAME_BREAK_SECONDS) - 1);
-          return { ...prev, gameBreakTimerSeconds: remaining,
-            isGameBreakActive: remaining > 0, isGameBreakPaused: false,
-            isTimerRunning: remaining === 0 ? true : prev.isTimerRunning };
-        }
-        if (!prev.isTimerRunning || prev.isGameWonModalOpen || prev.isGameBreakActive) return prev;
-        return { ...prev, timerSeconds: prev.timerSeconds + 1,
-          match: { ...prev.match, totalDurationSeconds: prev.match.totalDurationSeconds + 1 } };
-      });
-    }, 1000);
+    const interval = setInterval(() => setActiveMatchState(previous => previous), 1000);
     return () => clearInterval(interval);
-  }, [clockMode]);
+  }, [clockMode, setActiveMatchState]);
+
+  useEffect(() => {
+    const refresh = () => setActiveMatchState(previous => previous);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    window.addEventListener('pageshow', refresh);
+    return () => {
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('pageshow', refresh);
+    };
+  }, [setActiveMatchState]);
 
   const addPlayer = (name: string, options: AddPlayerInput = {}): Player => {
     const nameError = validatePlayerName(name, options.nickname);
@@ -390,58 +392,45 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const toggleTimer = () => {
-    if (!activeMatchState) return;
-    setActiveMatchState({
-      ...activeMatchState,
-      isTimerRunning: !activeMatchState.isTimerRunning,
-    });
+    setActiveMatchState(previous => previous ? { ...previous, isTimerRunning: !previous.isTimerRunning } : previous);
   };
 
   const proceedToGameBreak = () => {
-    if (!activeMatchState) return;
-    setActiveMatchState({
-      ...activeMatchState,
+    setActiveMatchState(previous => previous ? {
+      ...previous,
       isGameWonModalOpen: false,
       isGameBreakActive: true,
       isGameBreakPaused: false,
       gameBreakTimerSeconds: GAME_BREAK_SECONDS,
-    });
+    } : previous);
   };
 
   const toggleGameBreakPause = () => {
-    if (!activeMatchState) return;
-    setActiveMatchState({
-      ...activeMatchState,
-      isGameBreakPaused: !activeMatchState.isGameBreakPaused,
-    });
+    setActiveMatchState(previous => previous ? { ...previous, isGameBreakPaused: !previous.isGameBreakPaused } : previous);
   };
 
   const addGameBreakTime = (secondsToAdd: number = 30) => {
-    if (!activeMatchState) return;
-    setActiveMatchState({
-      ...activeMatchState,
-      gameBreakTimerSeconds: Math.max(0, (activeMatchState.gameBreakTimerSeconds || 0) + secondsToAdd),
-    });
+    setActiveMatchState(previous => previous ? {
+      ...previous,
+      gameBreakTimerSeconds: Math.max(0, (previous.gameBreakTimerSeconds || 0) + secondsToAdd),
+    } : previous);
   };
 
   const toggleServeSide = () => {
-    if (!activeMatchState) return;
-    const newSide: ServeSide = activeMatchState.currentServeSide === 'L' ? 'R' : 'L';
-    setActiveMatchState({
-      ...activeMatchState,
-      currentServeSide: newSide,
-    });
+    setActiveMatchState(previous => previous ? {
+      ...previous,
+      currentServeSide: previous.currentServeSide === 'L' ? 'R' : 'L',
+    } : previous);
   };
 
   const skipGameBreak = () => {
-    if (!activeMatchState) return;
-    setActiveMatchState({
-      ...activeMatchState,
+    setActiveMatchState(previous => previous ? {
+      ...previous,
       isGameWonModalOpen: false,
       isGameBreakActive: false,
       isGameBreakPaused: false,
       isTimerRunning: true,
-    });
+    } : previous);
   };
 
   const resetCurrentGame = () => {
