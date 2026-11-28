@@ -237,3 +237,12 @@ describe('damaged database protection', () => {
     expect(localStorage.getItem(DATABASE_KEY)).toBe('{broken');
   });
 });
+
+
+it('rejects a backup that contains the active match again in saved history', () => {
+  const { result } = renderHook(() => useSquash(), { wrapper }); const [p1, p2] = result.current.players;
+  act(() => result.current.startMatch(p1.id, p2.id, 'SINGLE_GAME', 'FRIENDLY', p1.id, 'R'));
+  const snapshot = data(); snapshot.activeMatchState = result.current.activeMatchState;
+  snapshot.matches.push(snapshot.activeMatchState!.match);
+  expect(() => createBackup(snapshot)).toThrow(/duplicate active match/);
+});

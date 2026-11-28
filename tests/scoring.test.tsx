@@ -368,3 +368,33 @@ describe('match and competition action guards', () => {
     expect(result.current.matches).toEqual(history);
   });
 });
+
+
+describe('result persistence consistency', () => {
+  it('saves a completed match once when finish is submitted twice in one batch', () => {
+    const { result, point, state } = setup('SINGLE_GAME'); point(undefined, 11);
+    const id = state().match.id; const before = result.current.matches.length;
+    act(() => { result.current.finishActiveMatch(); result.current.finishActiveMatch(); });
+    expect(result.current.matches).toHaveLength(before + 1);
+    expect(result.current.matches.filter(match => match.id === id)).toHaveLength(1);
+    expect(result.current.activeMatchState).toBeNull();
+  });
+  it('cannot remove a result from the competition currently being refereed', () => {
+    vi.spyOn(window, 'alert').mockImplementation(() => {});
+    const { result, p1, p2, point, state } = setup('SINGLE_GAME');
+    act(() => result.current.cancelActiveMatch());
+    let competitionId = '';
+    act(() => { competitionId = result.current.addCompetition({ name: 'Return legs', format: 'LEAGUE', participantIds: [p1.id, p2.id],
+      fixtures: [{ slot: 1, player1Id: p1.id, player2Id: p2.id }, { slot: 2, player1Id: p2.id, player2Id: p1.id }] }).id; });
+    act(() => result.current.startMatch(p1.id, p2.id, 'SINGLE_GAME', 'FRIENDLY', p1.id, 'R', true, competitionId, 11, 1));
+    point(undefined, 11); const firstId = state().match.id;
+    act(() => result.current.finishActiveMatch());
+    act(() => result.current.startMatch(p2.id, p1.id, 'SINGLE_GAME', 'FRIENDLY', p2.id, 'R', true, competitionId, 11, 2));
+    act(() => result.current.deleteMatch(firstId));
+    expect(result.current.matches.some(match => match.id === firstId)).toBe(true);
+    expect(window.alert).toHaveBeenCalledWith(expect.stringMatching(/active match/));
+    act(() => result.current.cancelActiveMatch());
+    act(() => result.current.deleteMatch(firstId));
+    expect(result.current.matches.some(match => match.id === firstId)).toBe(false);
+  });
+});

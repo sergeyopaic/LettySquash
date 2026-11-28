@@ -69,7 +69,9 @@ export const CompetitionDetailModal: React.FC<CompetitionDetailModalProps> = ({
   const formatMeta = COMPETITION_FORMATS.find((f) => f.id === competition.format);
   const folderA = competition.folderAId ? folders.find((f) => f.id === competition.folderAId) : undefined;
   const folderB = competition.folderBId ? folders.find((f) => f.id === competition.folderBId) : undefined;
-  const getPlayer = (id: string) => players.find((p) => p.id === id);
+  const getPlayer = (id: string) => players.find((p) => p.id === id)
+    ?? matches.find(match => match.player1.id === id)?.player1
+    ?? matches.find(match => match.player2.id === id)?.player2;
   const hasLiveMatch = Boolean(activeMatchState);
 
   const isArchived = competition.status === 'COMPLETED';
