@@ -1,9 +1,11 @@
 import { test, expect } from '@playwright/test';
 import { stat } from 'node:fs/promises';
+test.use({ serviceWorkers: 'block' });
 
 test('creates players, applies a jersey palette colour, starts a match and exports a report PNG', async ({ page }, testInfo) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/assets/match_report_croco.jpeg', route => route.abort());
   await page.goto('/');
   await page.getByPlaceholder('Player 1', { exact: true }).fill('Audit Alice');
   await page.getByRole('button', { name: 'Create "Audit Alice"', exact: true }).click();
@@ -21,6 +23,7 @@ test('creates players, applies a jersey palette colour, starts a match and expor
   await page.getByRole('button', { name: 'Export Match Photo', exact: true }).click();
   const style = page.getByRole('button', { name: 'Export plain navy style', exact: true });
   await expect(style).toBeEnabled();
+  await expect(page.getByRole('alert')).toContainText('Some styles are unavailable');
   // Keep the generated Blob for content checks: reading Chromium's temporary
   // download file can fail with EPERM on Windows after reporting completion.
   await page.evaluate(() => {
