@@ -56,7 +56,7 @@ export const CompetitionDetailModal: React.FC<CompetitionDetailModalProps> = ({
     setActiveGroupIndex(0);
   }, [competitionId]);
 
-  
+
 
   useEffect(() => {
     activeTabRef.current?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });

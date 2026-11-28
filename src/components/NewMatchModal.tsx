@@ -22,7 +22,7 @@ export const NewMatchModal: React.FC<NewMatchModalProps> = ({
   onStart,
   openSettingsModal,
 }) => {
-  
+
 
   if (!isOpen) return null;
 

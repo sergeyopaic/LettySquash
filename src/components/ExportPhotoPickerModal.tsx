@@ -46,7 +46,7 @@ export const ExportPhotoPickerModal: React.FC<ExportPhotoPickerModalProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isBusy = Boolean(sendingUrl) || isProcessingPhoto;
 
-  
+
 
   useEffect(() => {
     if (!match) return;

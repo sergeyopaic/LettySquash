@@ -25,7 +25,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
 }) => {
   const { players, matches } = useSquash();
 
-  
+
 
   if (!player) return null;
 

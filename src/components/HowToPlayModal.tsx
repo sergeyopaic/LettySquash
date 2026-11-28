@@ -15,7 +15,7 @@ type GuideTab = 'BASICS' | 'MATCH_RULES' | 'SERVICE' | 'APPEALS';
 export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose, openNewMatch }) => {
   const [activeTab, setActiveTab] = useState<GuideTab>('BASICS');
 
-  
+
 
   if (!isOpen) return null;
 

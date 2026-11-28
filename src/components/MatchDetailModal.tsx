@@ -46,7 +46,7 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
   const [activeRallyKey, setActiveRallyKey] = useState<string | null>(null);
   const [isExportPickerOpen, setIsExportPickerOpen] = useState<boolean>(false);
 
-  
+
 
   if (!match) return null;
 

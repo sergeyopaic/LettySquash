@@ -16,7 +16,7 @@ export const CompetitionsListModal: React.FC<CompetitionsListModalProps> = ({ is
   const { competitions, setCompetitionStatus, deleteCompetition, folders } = useSquash();
   const [statusFilter, setStatusFilter] = useState<CompetitionStatus>('ACTIVE');
 
-  
+
 
   if (!isOpen) return null;
 
