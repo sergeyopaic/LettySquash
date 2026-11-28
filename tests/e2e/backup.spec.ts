@@ -63,6 +63,9 @@ test('invalid files and future versions leave the database unchanged', async ({ 
   const future = JSON.parse(createBackup(replacement())); future.version = 99;
   await page.getByLabel('Choose database backup file').setInputFiles(file(JSON.stringify(future)));
   await expect(page.getByRole('alert')).toContainText('version is not supported');
+  const fractional = JSON.parse(createBackup(replacement())); fractional.data.settings.quickMatchTargetPoints = 11.5;
+  await page.getByLabel('Choose database backup file').setInputFiles(file(JSON.stringify(fractional)));
+  await expect(page.getByRole('alert')).toContainText('inconsistent');
   await expect(page.getByRole('button', { name: 'Replace data and restore' })).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem('letty_squash_database_v1'))).toBe(before);
 });

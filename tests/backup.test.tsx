@@ -113,3 +113,76 @@ describe('database backup', () => {
     expect(prepared.activeMatchState).toMatchObject({ isGameBreakActive: true, isGameBreakPaused: true, isTimerRunning: false });
   });
 });
+
+
+describe('backup record consistency', () => {
+  const parseChanged = (change: (snapshot: DatabaseSnapshot) => void) => {
+    const snapshot = data(); change(snapshot);
+    return () => parseBackup(JSON.stringify({ format: 'letty-squash-backup', version: 1, exportedAt: new Date().toISOString(), data: snapshot }));
+  };
+  it.each<[string, (snapshot: DatabaseSnapshot) => void]>([
+    ['fractional target', value => { value.settings.quickMatchTargetPoints = 11.5; }],
+    ['blank player ID', value => { value.players[0].id = ' '; }],
+    ['blank name', value => { value.players[0].name = ' '; }],
+    ['invalid date', value => { value.players[0].createdAt = 'not-a-date'; }],
+    ['fractional player stats', value => { value.players[0].wins = 0.25; }],
+    ['foreign match winner', value => { value.matches[0].winnerId = 'stranger'; }],
+    ['foreign game winner', value => { value.matches[0].games[0].winnerId = 'stranger'; }],
+    ['inconsistent game totals', value => { value.matches[0].p1GamesWon = 0; }],
+    ['fractional score', value => { value.matches[0].games[0].p1Score = 10.5; }],
+    ['out of order games', value => { value.matches[0].games[0].gameNumber = 2; }],
+    ['foreign scorer', value => { value.matches[0].pointLog![0].scoringPlayerId = 'stranger'; }],
+    ['foreign initial server', value => { value.matches[0].initialServerId = 'stranger'; }],
+    ['fractional fixture slot', value => { value.matches[0].fixtureSlot = 1.5; }],
+    ['immediate handicap winner', value => { value.matches[0].p1HandicapStart = value.matches[0].targetPoints; }],
+    ['fractional feeder slot', value => { value.competitions[0].fixtures = [{ slot: 2, player1Id: '', player2Id: '', player1FromSlot: 1.5 }]; }],
+  ])('rejects %s before restore', (_label, change) => {
+    expect(parseChanged(change)).toThrow(/inconsistent/);
+  });
+  it('preserves historical snapshots and long names after a player is removed from the roster', () => {
+    const snapshot = data(); snapshot.players = [];
+    snapshot.matches[0].player1.name = 'Historical player with a name longer than the current form limit';
+    expect(parseBackup(createBackup(snapshot)).data.matches).toEqual(snapshot.matches);
+  });
+  it('preserves partial and drawn historical Save & Exit results from older releases', () => {
+    const snapshot = data(); const match = snapshot.matches[0];
+    match.games = match.games.slice(0, 2); match.p1GamesWon = 1; match.p2GamesWon = 1; delete match.winnerId;
+    expect(parseBackup(createBackup(snapshot)).data.matches[0].winnerId).toBeUndefined();
+    match.games = match.games.slice(0, 1); match.p2GamesWon = 0; match.winnerId = match.player1.id;
+    expect(parseBackup(createBackup(snapshot)).data.matches[0].p1GamesWon).toBe(1);
+  });
+  it('round-trips every engine lifecycle stage including decisions, interval, completion and Undo', () => {
+    const { result } = renderHook(() => useSquash(), { wrapper });
+    const [p1, p2] = result.current.players;
+    act(() => result.current.startMatch(p1.id, p2.id, 'BEST_OF_3', 'FRIENDLY', p1.id, 'R'));
+    const check = () => expect(parseBackup(result.current.exportDatabaseBackup()).data.activeMatchState).not.toBeNull();
+    check();
+    act(() => result.current.recordDecision(p2.id, 'YES_LET')); check();
+    act(() => result.current.recordDecision(p2.id, 'STROKE')); check();
+    act(() => result.current.recordDecision(p2.id, 'NO_LET')); check();
+    for (let i = 0; i < 3; i++) { act(() => result.current.undoLastAction()); check(); }
+    for (let i = 0; i < 11; i++) act(() => result.current.recordPoint(p1.id));
+    check(); act(() => result.current.proceedToGameBreak()); check();
+    act(() => result.current.skipGameBreak()); check();
+    for (let i = 0; i < 11; i++) act(() => result.current.recordPoint(p1.id));
+    check(); act(() => result.current.undoLastAction()); check();
+  });
+  it.each(['blocked winner dialog', 'wrong live game', 'foreign undo server', 'fractional undo score', 'foreign decision player'])(
+    'rejects unusable active state: %s', kind => {
+      const { result } = renderHook(() => useSquash(), { wrapper });
+      const [p1, p2] = result.current.players;
+      act(() => result.current.startMatch(p1.id, p2.id, 'BEST_OF_3', 'FRIENDLY', p1.id, 'R'));
+      act(() => result.current.recordPoint(p1.id));
+      act(() => result.current.recordDecision(p2.id, 'YES_LET'));
+      const backup = JSON.parse(result.current.exportDatabaseBackup());
+      const live = backup.data.activeMatchState;
+      if (kind === 'blocked winner dialog') { live.isGameWonModalOpen = true; live.lastGameWon = null; }
+      if (kind === 'wrong live game') live.currentGameIndex = 3;
+      if (kind === 'foreign undo server') live.history[0].serverId = 'stranger';
+      if (kind === 'fractional undo score') live.history[0].p1Score = 0.5;
+      if (kind === 'foreign decision player') live.match.decisions[0].requestingPlayerId = 'stranger';
+      const before = localStorage.getItem(DATABASE_KEY);
+      expect(() => act(() => result.current.restoreDatabaseBackup(JSON.stringify(backup)))).toThrow(/inconsistent/);
+      expect(localStorage.getItem(DATABASE_KEY)).toBe(before);
+    });
+});

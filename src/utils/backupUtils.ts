@@ -1,3 +1,4 @@
+import { validateRecordValues } from './backupValidation';
 import { isDatabaseSnapshot, type DatabaseSnapshot } from './database';
 import { syncMatchClock } from './matchClock';
 
@@ -16,6 +17,7 @@ export function validateBackupData(data: unknown): asserts data is DatabaseSnaps
   if (![data.players, data.matches, data.competitions, data.folders].every(uniqueIds)) {
     throw new Error('This backup contains duplicate records. Nothing was changed.');
   }
+  validateRecordValues(data);
   for (const competition of data.competitions) {
     const fixtures = competition.fixtures ?? [];
     const slots = new Set(fixtures.map(fixture => fixture.slot));
