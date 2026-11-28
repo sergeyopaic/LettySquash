@@ -113,16 +113,20 @@ test('recovers elapsed time after suspended callbacks, focus and reload', async 
 test('manual pause excludes time spent with suspended callbacks', async ({ page }) => {
   const now = await page.evaluate(() => Date.now());
   await page.clock.install({ time: now });
-  await page.clock.setSystemTime(now + 30000);
+  // Freeze callbacks and account for any real startup time on a busy CI runner.
+  await page.clock.pauseAt(now + 1000);
+  const baseline = await page.evaluate(() => JSON.parse(localStorage.getItem('letty_squash_database_v1')!).data.activeMatchState);
+  const format = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+  await page.clock.setSystemTime(baseline.clockUpdatedAt + 30000);
   await page.getByTitle('Pause Match Timer').click();
-  await expect(page.getByRole('timer', { name: 'Game time' })).toHaveText('00:30');
-  await page.clock.setSystemTime(now + 3600000);
+  await expect(page.getByRole('timer', { name: 'Game time' })).toHaveText(format(baseline.timerSeconds + 30));
+  await page.clock.setSystemTime(baseline.clockUpdatedAt + 3600000);
   await page.evaluate(() => window.dispatchEvent(new Event('pageshow')));
-  await expect(page.getByRole('timer', { name: 'Game time' })).toHaveText('00:30');
+  await expect(page.getByRole('timer', { name: 'Game time' })).toHaveText(format(baseline.timerSeconds + 30));
   await page.getByTitle('Resume Match Timer').click();
-  await page.clock.setSystemTime(now + 3603000);
+  await page.clock.setSystemTime(baseline.clockUpdatedAt + 3603000);
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect(page.getByRole('timer', { name: 'Game time' })).toHaveText('00:33');
+  await expect(page.getByRole('timer', { name: 'Game time' })).toHaveText(format(baseline.timerSeconds + 33));
 });
 
 test('another tab cannot overwrite the match and can resume fresh data after the owner closes', async ({ page, context }) => {
