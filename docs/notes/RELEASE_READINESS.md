@@ -105,7 +105,9 @@ Production-сборка кэширует статическое приложен
 
 Production-бэкенд не подключён. Требуют решения первичное назначение/восстановление владельца, видимость результатов и процедура публикации. [Issue #1](https://github.com/sergeyopaic/LettySquash/issues/1) хранит отдельный клубный ладдер с вызовами на одну-две позиции выше.
 
-29 ноября начат [этап #21](https://github.com/sergeyopaic/LettySquash/issues/21): версионированная SQL-схема, RLS и 36 проверок прав/ограничений в PostgreSQL-движке PGlite. Та же миграция и тесты запускаются в отдельном CI job на PostgreSQL 17. Состав и ограничения описаны в [backend README](../../supabase/README.md). Это фундамент базы; серверное одобрение устройств, операции записи результатов и подключение браузера остаются в [#22](https://github.com/sergeyopaic/LettySquash/issues/22), [#23](https://github.com/sergeyopaic/LettySquash/issues/23), [#24](https://github.com/sergeyopaic/LettySquash/issues/24).
+29 ноября начат [этап #21](https://github.com/sergeyopaic/LettySquash/issues/21): версионированная SQL-схема, RLS и проверки прав/ограничений в PostgreSQL-движке PGlite. Миграции и тесты запускаются также в отдельном CI job на PostgreSQL 17. Состав и ограничения описаны в [backend README](../../supabase/README.md).
+
+В [этапе #22](https://github.com/sergeyopaic/LettySquash/issues/22) добавлены RPC заявок/одобрения/отзыва, отдельные права сессий, лимиты, аудит и опциональный интерфейс Settings → Data. [Runbook](CLUB_DEVICE_ACCESS.md) описывает bootstrap/recovery владельца и настройку Auth/CAPTCHA. Без конфигурации клубная сеть не включается; серверные матчи не записываются. Для production ещё нужна проверка на выбранном staging-провайдере с настоящими устройствами и CAPTCHA. Общий ростер/история остаются в [#23](https://github.com/sergeyopaic/LettySquash/issues/23), доставка офлайн-изменений — в [#24](https://github.com/sergeyopaic/LettySquash/issues/24).
 
 ## Незакрытые условия выпуска
 

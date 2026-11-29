@@ -5,6 +5,7 @@ import type { MatchFormat } from '../types/squash';
 import { X, Sparkles, Zap, Info, BookOpen, Smartphone, RotateCcw } from 'lucide-react';
 import { WELCOME_BANNER_RESTORED_EVENT } from './LettyBanner';
 import { DatabaseBackupPanel } from './DatabaseBackupPanel';
+import { ClubAccessPanel } from './ClubAccessPanel';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -181,7 +182,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         )}
 
         {/* ABOUT TAB */}
-        {tab === 'DATA' && <DatabaseBackupPanel />}
+        {tab === 'DATA' && <div className="space-y-4"><ClubAccessPanel /><DatabaseBackupPanel /></div>}
         {tab === 'ABOUT' && (
           <div className="space-y-3">
             {onOpenHowToPlay && (

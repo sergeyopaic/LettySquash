@@ -1,10 +1,10 @@
 # Club database foundation
 
-Implements [#21](https://github.com/sergeyopaic/LettySquash/issues/21), the first part of [#4](https://github.com/sergeyopaic/LettySquash/issues/4). The browser still uses its existing local database. This migration does not connect the application to a cloud project or migrate existing records.
+Implements [#21](https://github.com/sergeyopaic/LettySquash/issues/21) and [#22](https://github.com/sergeyopaic/LettySquash/issues/22), the first parts of [#4](https://github.com/sergeyopaic/LettySquash/issues/4). The browser still stores match data locally. Optional club Auth/approval is described in the [device-access setup and operator runbook](../docs/notes/CLUB_DEVICE_ACCESS.md). No cloud project or data migration is created automatically.
 
 ## Schema and trust boundary
 
-Apply `migrations/202611290001_club_foundation.sql` once, in order, as the database owner in a **new development database** with Supabase Auth (`auth.users`, `auth.uid()`, `anon` and `authenticated` roles). No provider resources or credentials are created by this repository. Plain PostgreSQL needs an authentication adapter; the test adapter is not production authentication.
+Apply the SQL files in `migrations/` once, in filename order, as the database owner in a **new development database** with current Supabase Auth (`auth.users`, `auth.sessions`, `auth.uid()`, `auth.jwt()`, `anon` and `authenticated` roles). No provider resources or credentials are created by this repository. Plain PostgreSQL needs an authentication adapter; the test adapter is not production authentication.
 
 | Table | Purpose | Authenticated client access |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ Apply `migrations/202611290001_club_foundation.sql` once, in order, as the datab
 
 The role matrix is an initial conservative policy for the referee application. Owner and manager cannot change memberships through raw table writes. Client match and competition writes are denied until checked server operations exist; the `revision` column alone does not implement concurrency control. A viewer has no access to raw roster, match state or notes, even when a match says `published`. A separate safe projection must implement the agreed visibility policy in #23.
 
-Authorization checks the live membership row and its club on each statement. Authenticated anonymous identities can be approved later without requiring Google/Apple login. A JWT role claim does not grant a club role. Revocation/expiry blocks subsequent statements with the same identity; PostgreSQL transaction snapshots still apply to already running transactions. Owner bootstrapping and recovery are trusted operator tasks until #22 defines their audited operations.
+Authorization checks live membership, registered Auth session and device grant on each statement. Authenticated anonymous identities can be approved without requiring Google/Apple login. A JWT role claim does not grant a club role. A session's effective role is capped by both membership and device grant. Revocation/expiry blocks subsequent statements with the same token; PostgreSQL transaction snapshots still apply to already running transactions. Owner bootstrapping and recovery are trusted operator tasks documented in the runbook.
 
 `club_private` functions use a fixed empty search path, qualified references, and explicit execute grants. The helpers accept the caller identity only, never an arbitrary user ID. They run as the migration owner to avoid recursive membership RLS; deploy them under a trusted non-client owner. Keep `club_private` out of exposed API schemas. Never give the browser a service-role key, table ownership, `BYPASSRLS`, or permission to execute arbitrary SQL/choose JWT claims. RLS is a boundary for authenticated API roles, not for trusted administrators.
 
@@ -37,13 +37,12 @@ Without `LETTY_TEST_DATABASE_URL`, the database suite uses an ephemeral in-memor
 
 The `club-database` CI job runs the same tests on a fresh PostgreSQL 17 service. To repeat that path with your own disposable local PostgreSQL instance, create an empty database named `letty_test`, set `LETTY_TEST_DATABASE_URL` to `postgres://USER:PASSWORD@127.0.0.1:5432/letty_test`, then run `npm run test:db`. Setup refuses non-loopback URLs, other database names, URL query/fragment overrides and existing Auth/club schemas. It creates test roles and schemas, never drops them; reset the disposable database outside the harness before another run. This is deliberately unsuitable for any shared or production database.
 
-The tests cover positive roster management, tenant filtering and write denial, per-club roles, expiry/revocation, self-promotion, direct match writes, foreign-key isolation, referee eligibility and identity deletion. CI also retains the existing browser suite. This does not test a deployed Supabase gateway, real device approval, API rate limits, concurrent result writes or backup restoration into a server.
+The tests cover positive roster management, tenant filtering and write denial, per-club roles, expiry/revocation, self-promotion, direct match writes, foreign-key isolation, referee eligibility and identity deletion. They also cover device enrollment, approval, verification attempts, request limits, per-session role caps and operator bootstrap. PostgreSQL CI tests concurrent administrative revocation. CI retains the local-mode browser suite and adds a configured club UI fixture. This does not test a deployed Supabase gateway, real CAPTCHA, concurrent result writes or backup restoration into a server.
 
 ## Following PRs
 
-1. [#22 — device approval and revocation](https://github.com/sergeyopaic/LettySquash/issues/22): bootstrap/recovery, session identity, requests, verification code and audited role changes.
-2. [#23 — shared roster and results](https://github.com/sergeyopaic/LettySquash/issues/23): browser integration, safe published projection, result revisions and migration from local backups.
-3. [#24 — offline synchronization](https://github.com/sergeyopaic/LettySquash/issues/24): expected versions, idempotent operations and referee handoff.
+1. [#23 — shared roster and results](https://github.com/sergeyopaic/LettySquash/issues/23): match-data integration, safe published projection, result revisions and migration from local backups.
+2. [#24 — offline synchronization](https://github.com/sergeyopaic/LettySquash/issues/24): expected versions, idempotent operations and referee handoff.
 
 Provider/deployment selection, owner recovery and public-result visibility remain release decisions. Do not deploy the foundation as a finished club service.
 
