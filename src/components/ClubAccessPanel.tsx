@@ -3,7 +3,8 @@ import { getClubAccessApi, type AdminAccess, type ClubAccessApi, type ClubDevice
 import { ModalOverlay } from './ModalOverlay';
 import { ClubCaptcha } from './ClubCaptcha';
 import { ClubDataPanel } from './ClubDataPanel';
-import { ClubSyncPanel } from './ClubSyncPanel';
+import { ClubSyncPanel, LocalClubSyncControls } from './ClubSyncPanel';
+import { getClubSyncEngine } from '../lib/clubSyncClient';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const input = 'w-full rounded-xl border border-slate-300 p-2 text-sm text-slate-900 bg-white';
@@ -25,7 +26,8 @@ function deviceStatus(device: ClubDevice) {
 }
 
 export function ClubAccessPanel({ api = getClubAccessApi() }: { api?: ClubAccessApi | null }) {
-  return api ? <ConnectedClubAccess api={api} /> : null;
+  const engine=api?getClubSyncEngine(api):null;
+  return api ? <>{engine&&<LocalClubSyncControls engine={engine}/>}<ConnectedClubAccess api={api} /></> : null;
 }
 
 function ConnectedClubAccess({ api }: { api: ClubAccessApi }) {

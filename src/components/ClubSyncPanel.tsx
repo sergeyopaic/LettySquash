@@ -7,6 +7,28 @@ import { createBackup, downloadBackup, parseBackup } from '../utils/backupUtils'
 
 const button='rounded-xl bg-blue-900 px-3 py-2 text-sm font-bold text-white disabled:opacity-50';
 const input='w-full rounded-xl border border-slate-300 bg-white p-2 text-sm text-slate-900';
+/** Local delivery controls remain available even when access refresh fails offline. */
+export function LocalClubSyncControls({engine}:{engine:ClubSyncEngine}){
+  const [version,setVersion]=useState(0),[enabled,setEnabled]=useState<string[]>([]),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
+  useEffect(()=>engine.subscribe(()=>setVersion(value=>value+1)),[engine]);
+  useEffect(()=>{
+    let stopped=false;
+    void engine.store.settings().then(settings=>{if(!stopped)setEnabled(settings.filter(setting=>setting.enabled).map(setting=>setting.club));})
+      .catch(reason=>{if(!stopped)setError(reason instanceof Error?reason.message:'Could not read local sync settings.');});
+    return()=>{stopped=true;};
+  },[engine,version]);
+  if(!enabled.length&&!message&&!error)return null;
+  return <section aria-label="Local club sync controls" className="space-y-2 rounded-2xl border border-slate-200 p-3 text-sm">
+    <h4 className="font-bold">Automatic club sync</h4>
+    <p>Pause delivery on this device even without a connection. Queued matches are retained. A request already sent may finish.</p>
+    {message&&<p role="status">{message}</p>}{error&&<p role="alert">{error}</p>}
+    {enabled.length>0&&<button className={button} disabled={busy} onClick={()=>{
+      setBusy(true);setError('');
+      void (async()=>{for(const club of enabled)await engine.pause(club);setMessage('Automatic sync paused on this device. Reconnect and verify club access to resume.');})()
+        .catch(reason=>setError(reason instanceof Error?reason.message:'Could not pause local sync.')).finally(()=>setBusy(false));
+    }}>Pause all automatic club sync</button>}
+  </section>;
+}
 export function ClubSyncPanel({api,club,role,onEnabled,engine=getClubSyncEngine(api)}:{api:ClubAccessApi;club:string;role:ClubRole;onEnabled(enabled:boolean):void;engine?:ClubSyncEngine|null}){
   return engine?<SyncPanel engine={engine} api={api} club={club} role={role} onEnabled={onEnabled}/>:null;
 }
@@ -51,8 +73,11 @@ function SyncPanel({engine,api,club,role,onEnabled}:{engine:ClubSyncEngine;api:C
     <p className="text-sm text-slate-600">Optional: queue club match changes on this device, sync checkpoints when online, and submit the completed result after Save & Exit. Publication still follows the club policy.</p>
     {error&&<p role="alert" className="text-sm text-red-800">{error}</p>}{message&&<p role="status" className="text-sm text-emerald-800">{message}</p>}
     <label className="block text-sm"><input type="checkbox" checked={enabled} disabled={busy||savedDataNeedsReview} onChange={event=>{const checked=event.target.checked;void run(async()=>{
-      const access=await api.refresh();if(!access.clubs.some(c=>c.club_id===club&&c.role!=='viewer'))throw new Error('Approved referee access required.');
-      await engine.configure(club,access.device_id,checked);setMessage(checked?'Sync enabled. New club match changes will be queued.':'Automatic sync paused. Existing drafts and leases are retained.');
+      if(checked){
+        const access=await api.refresh();if(!access.clubs.some(c=>c.club_id===club&&c.role!=='viewer'))throw new Error('Approved referee access required.');
+        await engine.configure(club,access.device_id,true);
+      }else await engine.pause(club);
+      setMessage(checked?'Sync enabled. New club match changes will be queued.':'Automatic sync paused. Existing drafts and leases are retained.');
     });}}/> Enable live sync on this device</label>
     <div className="flex flex-wrap gap-2"><button className={button} disabled={busy||savedDataNeedsReview} onClick={()=>{void run(async()=>{await engine.flush();await refresh();setMessage('Sync attempt finished. Check each draft status below.');});}}>Sync now</button>
       <button className={button} disabled={busy} onClick={()=>{void run(async()=>{await refresh();});}}>Refresh referee assignments</button>
@@ -79,7 +104,13 @@ function SyncPanel({engine,api,club,role,onEnabled}:{engine:ClubSyncEngine;api:C
         {live.assigned_device_id===view.device_id&&['active','completed'].includes(live.phase)&&<>
           <button className={button} disabled={busy||Boolean(activeMatchState&&activeMatchState.match.id!==live.id)} onClick={()=>setConfirm({live,local:false})}>Use server checkpoint</button>
           <TransferForm key={`${live.id}:${live.revision}`} live={live} devices={view.devices.filter(d=>d.id!==live.assigned_device_id)} busy={busy} recover={false} submit={(target,reason,operation)=>{void run(async()=>{
-            await engine.flush();await engine.api.offer(club,live.id,target,live.revision,live.epoch,operation,false,reason);await refresh();setMessage('Handoff offered. Keep this device paused until the target confirms.');
+            await engine.flush();const current=(await refresh()).matches.find(match=>match.id===live.id);
+            if(!current||current.revision!==live.revision||current.epoch!==live.epoch||current.assigned_device_id!==live.assigned_device_id){
+              setMessage('Checkpoint updated. Review the current score and assignment, then choose the receiving device again.');return;
+            }
+            try{await engine.api.offer(club,live.id,target,live.revision,live.epoch,operation,false,reason);}
+            finally{await refresh();}
+            setMessage('Handoff offered. Keep this device paused until the target confirms.');
           });}}/>
         </>}
         {live.assigned_device_id!==view.device_id&&['owner','manager'].includes(role)&&['active','completed'].includes(live.phase)&&<details><summary>Recover unavailable referee</summary>
