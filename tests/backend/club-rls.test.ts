@@ -423,6 +423,16 @@ describe('shared club data and result lifecycle', () => {
     const repaired=(await db.query('select * from public.club_matches where id=$1',[legacy.id])).rows[0];
     expect(repaired.play_status).toBe('COMPLETED');expect(repaired.state).toMatchObject({player1Name:'Player 0',player2Name:'Player 1'});
   }));
+  it('orders private and published history by played date rather than batch upload time',()=>deviceFlow(async()=>{
+    await report(referee,id(7501),0,{...completedResult(),date:'2026-11-01T00:00:00Z'},'New',id(7601));
+    await report(referee,id(7502),0,completedResult(),'New',id(7602));
+    const history=(await act(referee,()=>rpc('club_workspace',clubA))).matches as {id:string}[];
+    expect(history.filter(m=>[id(7501),id(7502)].includes(m.id)).map(m=>m.id)).toEqual([id(7502),id(7501)]);
+    await act(manager,()=>rpc('club_publish_result',clubA,id(7501),1,'publish','Confirmed',id(7603)));
+    await act(manager,()=>rpc('club_publish_result',clubA,id(7502),1,'publish','Confirmed',id(7604)));
+    const published=(await act(viewer,()=>rpc('club_published_results',clubA))).results as {id:string}[];
+    expect(published.map(m=>m.id)).toEqual([id(7502),id(7501)]);
+  }));
   it.each([
     { games: [{p1Score:10,p2Score:5}] },{games:[{p1Score:12,p2Score:5}]},{games:[{p1Score:11,p2Score:10}]},
     {games:[{p1Score:11,p2Score:5},{p1Score:11,p2Score:0}]},{matchFormat:null},{twoPointGap:null},{targetPoints:0},

@@ -121,6 +121,7 @@ export function ClubDataPanel({api,club,role}:{api:ClubDataApi;club:string;role:
       <ul aria-label="Club match history" className="space-y-3">{workspace.matches.map(match=><li key={match.id} className="space-y-2 rounded-xl bg-slate-50 p-2 text-sm">
         <p className="break-words font-semibold">{match.state.player1Name??'Player 1'} — {match.state.player2Name??'Player 2'}: {match.state.p1GamesWon??'—'}–{match.state.p2GamesWon??'—'}</p>
         <p>{match.publication_status}; revision {match.revision}</p><p>{(match.state.games??[]).map(g=>`${g.p1Score}–${g.p2Score}`).join(', ')}</p>
+        {match.state.date&&<p>{new Date(match.state.date).toLocaleDateString()}</p>}
         {match.state.notes&&<p className="whitespace-pre-wrap break-words">Private match note: {match.state.notes}</p>}
         <button className={button} disabled={busy} onClick={()=>{void run(async()=>{const rows=(await api.history(club,match.id)).revisions;setHistory({id:match.id,rows,more:rows.length===50});});}}>Revision history</button>
         {(admin||match.can_correct)&&Array.isArray(match.state.games)&&<div className="flex flex-wrap gap-2">

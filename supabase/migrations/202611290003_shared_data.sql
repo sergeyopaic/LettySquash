@@ -3,6 +3,7 @@ alter table public.clubs add column public_results boolean not null default fals
 alter table public.clubs add column auto_publish_reports boolean not null default false;
 alter table public.club_players add column revision bigint not null default 1 check (revision > 0);
 alter table public.club_matches add constraint club_matches_tenant_id unique (club_id, id);
+create index club_matches_played_date_idx on public.club_matches(club_id,(state->>'date') desc nulls last,created_at desc,id);
 -- Roster edits now require expected revisions and audited server operations too.
 revoke insert, update on public.club_players from authenticated;
 revoke insert (id, club_id, name, nickname, handedness, avatar_color, notes, active),
@@ -253,8 +254,8 @@ begin
     'competitions',coalesce((select jsonb_agg(to_jsonb(c) order by c.name,c.id) from public.club_competitions c where c.club_id=target_club),'[]'::jsonb),
     'matches',coalesce((select jsonb_agg(to_jsonb(m)||jsonb_build_object('can_correct',
       club_private.has_club_role(target_club,array['owner','manager']) or (m.referee_principal_id=club_private.current_principal_id() and m.publication_status not in ('published','withdrawn')))
-      order by m.created_at desc,m.id) from
-      (select * from public.club_matches where club_id=target_club order by created_at desc,id limit 50 offset page_offset) m),'[]'::jsonb),
+      order by m.state->>'date' desc nulls last,m.created_at desc,m.id) from
+      (select * from public.club_matches where club_id=target_club order by state->>'date' desc nulls last,created_at desc,id limit 50 offset page_offset) m),'[]'::jsonb),
     'has_more',(select count(*)>page_offset+50 from public.club_matches where club_id=target_club));
 end $$;
 
@@ -273,9 +274,9 @@ begin
       (select jsonb_agg(jsonb_build_object('p1Score',g->'p1Score','p2Score',g->'p2Score'))
         from jsonb_array_elements(case when jsonb_typeof(m.state->'games')='array' then m.state->'games' else '[]'::jsonb end) g),
     'winnerSide',m.state->'winnerSide','matchFormat',m.state->>'matchFormat','targetPoints',m.state->'targetPoints',
-    'twoPointGap',m.state->'twoPointGap','p1HandicapStart',m.state->'p1HandicapStart','p2HandicapStart',m.state->'p2HandicapStart') order by m.created_at desc,m.id)
+    'twoPointGap',m.state->'twoPointGap','p1HandicapStart',m.state->'p1HandicapStart','p2HandicapStart',m.state->'p2HandicapStart') order by m.state->>'date' desc nulls last,m.created_at desc,m.id)
     from (select * from public.club_matches where club_id=target_club and publication_status='published' and state ? 'winnerSide'
-      order by created_at desc,id limit 50 offset page_offset) m),'[]'::jsonb),
+      order by state->>'date' desc nulls last,created_at desc,id limit 50 offset page_offset) m),'[]'::jsonb),
     'has_more',(select count(*)>page_offset+50 from public.club_matches where club_id=target_club and publication_status='published' and state ? 'winnerSide'));
 end $$;
 
