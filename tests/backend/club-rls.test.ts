@@ -294,7 +294,10 @@ async function act<T>(user: number, action: () => Promise<T>, session = sessionI
 }
 
 async function rpc(name: string, ...args: unknown[]): Promise<Record<string, unknown>> {
-  return (await db.query(`select public.${name}(${args.map((_, i) => `$${i + 1}`).join(',')}) as result`, args)).rows[0].result as Record<string, unknown>;
+  // These RPCs accept JSON arrays, not PostgreSQL arrays. node-postgres otherwise
+  // encodes a JavaScript array as a SQL array, unlike PGlite and the HTTP gateway.
+  const params=args.map(value=>Array.isArray(value)?JSON.stringify(value):value);
+  return (await db.query(`select public.${name}(${args.map((_, i) => `$${i + 1}`).join(',')}) as result`, params)).rows[0].result as Record<string, unknown>;
 }
 
 async function request(user = 31, club = clubA, requestId = id(5001), session = sessionId(user)) {
