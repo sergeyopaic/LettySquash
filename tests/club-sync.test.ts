@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ClubSyncEngine, checkpointSignature, syncSnapshot, type ClubSyncApi, type LiveCheckpoint, type QueueRecord, type SyncSetting, type SyncStore } from '../src/lib/clubSync';
-import { applyPoint } from '../src/utils/scoringEngine';
+import { applyDecision, applyPoint } from '../src/utils/scoringEngine';
 import { clubLiveFixture } from './helpers/clubLiveFixture';
 
 const club='10000000-0000-4000-8000-000000000001',match='20000000-0000-4000-8000-000000000001';
@@ -34,6 +34,74 @@ async function setup(){
   return{store,api,engine,server,receipts,finished};
 }
 describe('durable club checkpoint queue',()=>{
+  it('recovers Save & Exit interrupted before the queue update, retaining its finish UUID across reloads',async()=>{
+    const {store,api,engine,server,finished}=await setup();
+    let state=fixture();for(let i=0;i<10;i++)state=applyPoint(state,state.match.player1.id);
+    await engine.capture(state);await engine.flush();const original=(await store.list())[0];
+    const saved=applyPoint(state,state.match.player1.id).match;
+    const reopened=new ClubSyncEngine(store,api);
+    await reopened.reconcileCompleted([saved]);await reopened.reconcileCompleted([saved]);
+    const recovered=(await store.list())[0];
+    expect(recovered).toMatchObject({reportRequested:true,finishOperation:original.finishOperation,state:{p1CurrentScore:11}});
+    expect(recovered.events).toHaveLength(1);
+    await reopened.flush();expect(server.get(match)?.state.p1CurrentScore).toBe(11);expect(finished.size).toBe(1);
+    await new ClubSyncEngine(store,api).reconcileCompleted([saved]);await reopened.flush();
+    expect(finished.size).toBe(1);expect((await store.list())[0].status).toBe('reported');
+  });
+  it('preserves an uncertain sealed batch while recovering a completed local result',async()=>{
+    const {store,api,engine,server}=await setup();api.apply=vi.fn().mockRejectedValue(new Error('Offline'));
+    await engine.capture(fixture());await engine.flush();const before=(await store.list())[0];
+    let state=fixture();for(let i=0;i<11;i++)state=applyPoint(state,state.match.player1.id);
+    await engine.reconcileCompleted([state.match]);const recovered=(await store.list())[0];
+    expect(recovered.sealed).toEqual(before.sealed);expect(recovered.revision).toBe(before.revision);
+    expect(recovered.reportRequested).toBe(true);expect(recovered.state.p1CurrentScore).toBe(11);expect(server.size).toBe(0);
+  });
+  it('does not enroll older history, disabled clubs or another session during completion recovery',async()=>{
+    const {store,engine}=await setup();let state=fixture();for(let i=0;i<11;i++)state=applyPoint(state,state.match.player1.id);
+    await engine.reconcileCompleted([state.match]);expect(await store.list()).toEqual([]);
+    await engine.capture(fixture());await engine.configure(club,device,false);await engine.reconcileCompleted([state.match]);
+    expect((await store.list())[0].reportRequested).toBe(false);
+    await engine.configure(club,'other-session',true);await engine.reconcileCompleted([state.match]);
+    expect((await store.list())[0]).toMatchObject({device,reportRequested:false});
+  });
+  it('retains conflict state and never interprets missing history as an abandonment',async()=>{
+    const {engine,store,api}=await setup();api.apply=vi.fn().mockRejectedValue(Object.assign(new Error('Conflict'),{code:'40001'}));
+    await engine.capture(fixture());await engine.flush();await engine.reconcileCompleted([]);
+    expect((await store.list())[0].abandoned).toBe(false);
+    let state=fixture();for(let i=0;i<11;i++)state=applyPoint(state,state.match.player1.id);
+    await engine.reconcileCompleted([state.match]);await engine.flush();
+    expect((await store.list())[0]).toMatchObject({status:'conflict',reportRequested:true,state:{p1CurrentScore:11}});
+    expect(api.apply).toHaveBeenCalledTimes(1);
+  });
+  it('pauses delivery locally without a network call or deleting its pending batch',async()=>{
+    const {engine,store,api}=await setup();await engine.capture(fixture());const before=(await store.list())[0];
+    await engine.pause(club);await engine.flush();
+    expect((await store.settings())[0]).toMatchObject({club,device,enabled:false});expect((await store.list())[0]).toEqual(before);
+    expect(api.apply).not.toHaveBeenCalled();expect(api.read).not.toHaveBeenCalled();
+  });
+  it('keeps the final referee decision and drops incomplete Undo history during result recovery',async()=>{
+    const {engine,store}=await setup();let state=fixture();for(let i=0;i<10;i++)state=applyPoint(state,state.match.player1.id);
+    await engine.capture(state);const final=applyDecision(state,state.match.player1.id,'STROKE');
+    const saved={...final.match,pointLog:final.pointLog};await engine.reconcileCompleted([saved]);
+    const recovered=(await store.list())[0].state;
+    expect(recovered.pointLog).toHaveLength(11);expect(recovered.decisions).toMatchObject([{decision:'STROKE'}]);
+    expect(recovered.match.decisions).toEqual(recovered.decisions);expect(recovered.history).toEqual([]);expect(recovered.lastRallyLog).toBeNull();
+  });
+  it('does not use a completed result with a different club or participants',async()=>{
+    const {engine,store}=await setup();await engine.capture(fixture());let state=fixture();for(let i=0;i<11;i++)state=applyPoint(state,state.match.player1.id);
+    await engine.reconcileCompleted([{...state.match,clubId:'another-club'}]);
+    await engine.reconcileCompleted([{...state.match,player2:{...state.match.player2,id:'another-player'}}]);
+    expect((await store.list())[0]).toMatchObject({reportRequested:false,state:{p1CurrentScore:0}});
+  });
+  it('acknowledges an already sent checkpoint but pauses finalization until sync is enabled again',async()=>{
+    const {engine,store,api}=await setup();let state=fixture();for(let i=0;i<11;i++)state=applyPoint(state,state.match.player1.id);
+    const send=api.apply;let release!:()=>void,started!:()=>void;
+    const gate=new Promise<void>(resolve=>{release=resolve;}),inFlight=new Promise<void>(resolve=>{started=resolve;});
+    api.apply=vi.fn(async(row,batch)=>{started();await gate;return send(row,batch);});
+    await engine.capture(state,'completed');const flush=engine.flush();await inFlight;await engine.pause(club);release();await flush;
+    expect((await store.list())[0]).toMatchObject({status:'synced',reportRequested:true});expect(api.finish).not.toHaveBeenCalled();
+    await engine.configure(club,device,true);await engine.flush();expect(api.finish).toHaveBeenCalledTimes(1);
+  });
   it('does not capture or upload a club match without explicit device opt-in',async()=>{
     const {store,api,engine}=await setup();await engine.configure(club,device,false);await engine.capture(fixture());await engine.flush();
     expect(await store.list()).toEqual([]);expect(api.apply).not.toHaveBeenCalled();

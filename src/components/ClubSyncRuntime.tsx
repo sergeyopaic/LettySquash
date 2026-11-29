@@ -10,6 +10,7 @@ export function ClubSyncRuntime(){
   const [version,setVersion]=useState(0),[error,setError]=useState(''),[settingKey,setSettingKey]=useState(''),[problem,setProblem]=useState('');
   const previous=useRef(activeMatchState),latest=useRef(activeMatchState);
   latest.current=activeMatchState;
+  const savedMatches=useRef(matches);savedMatches.current=matches;
   const signature=activeMatchState?checkpointSignature(activeMatchState):'';
   useEffect(()=>engine?.subscribe(()=>setVersion(value=>value+1)),[engine]);
   useEffect(()=>{
@@ -24,12 +25,18 @@ export function ClubSyncRuntime(){
   useEffect(()=>{
     if(!engine||savedDataNeedsReview)return;
     let stopped=false;
-    const flush=()=>{if(!navigator.onLine)return;void engine.flush().catch(reason=>{if(!stopped)setError(reason instanceof Error?reason.message:'Could not persist sync status. Export a backup.');});};
+    const flush=()=>{if(!navigator.onLine)return;void engine.reconcileCompleted(savedMatches.current).then(()=>engine.flush()).catch(reason=>{if(!stopped)setError(reason instanceof Error?reason.message:'Could not persist sync status. Export a backup.');});};
     const timer=setInterval(flush,10000);
     window.addEventListener('online',flush);window.addEventListener('focus',flush);
     flush();
     return()=>{stopped=true;clearInterval(timer);window.removeEventListener('online',flush);window.removeEventListener('focus',flush);};
   },[engine,savedDataNeedsReview]);
+  useEffect(()=>{
+    if(!engine||savedDataNeedsReview)return;let stopped=false;
+    void engine.reconcileCompleted(matches).then(()=>{if(navigator.onLine)return engine.flush();})
+      .catch(reason=>{if(!stopped)setError(reason instanceof Error?reason.message:'Could not recover the saved result for sync.');});
+    return()=>{stopped=true;};
+  },[engine,matches,settingKey,savedDataNeedsReview]);
   useEffect(()=>{
     if(!engine||savedDataNeedsReview||!latest.current)return;
     let stopped=false;

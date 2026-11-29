@@ -83,7 +83,7 @@ export function checkpointForSaved(match:SquashMatch,last?:LiveMatchState):LiveM
   return syncSnapshot({...last,match,currentGameIndex:match.games.length,p1CurrentScore:final?.p1Score??0,p2CurrentScore:final?.p2Score??0,
     currentServerId:last?.currentServerId??match.player1.id,currentServeSide:last?.currentServeSide??'R',timerSeconds:last?.timerSeconds??0,
     isPaused:false,isTimerRunning:false,isGameBreakActive:false,isGameBreakPaused:true,isGameWonModalOpen:false,
-    history:last?.history??[],decisions:last?.decisions??[],pointLog:match.pointLog??last?.pointLog??[]});
+    history:last?.history??[],decisions:match.decisions,pointLog:match.pointLog??last?.pointLog??[]});
 }
 
 export class ClubSyncEngine {
@@ -98,6 +98,30 @@ export class ClubSyncEngine {
   subscribe(listener:()=>void){this.listeners.add(listener);return()=>{this.listeners.delete(listener);};}
   private notify(){for(const listener of this.listeners)listener();}
   async configure(club:string,device:string,enabled:boolean){await this.store.configure({club,device,enabled});this.notify();}
+  async pause(club:string){
+    const setting=(await this.store.settings()).find(value=>value.club===club);
+    if(setting)await this.configure(club,setting.device,false);
+  }
+  /** Repair an interrupted local Save & Exit, never enroll previously untracked history. */
+  reconcileCompleted(matches:SquashMatch[]):Promise<void>{
+    this.captureTail=this.captureTail.catch(()=>{}).then(async()=>{
+      if(this.replacing)return;
+      const settings=await this.store.settings();
+      const saved=new Map(matches.filter(match=>match.status==='COMPLETED').map(match=>[match.id,match]));
+      for(const row of await this.store.list()){
+        if(row.reportRequested||row.abandoned||['reported','abandoned'].includes(row.status)
+          ||!settings.some(setting=>setting.club===row.club&&setting.device===row.device&&setting.enabled))continue;
+        const match=saved.get(row.match);
+        if(!match||match.clubId!==row.club||match.player1.id!==row.state.match.player1.id||match.player2.id!==row.state.match.player2.id)continue;
+        // A result cannot reconstruct missing Undo steps or transient rally banners.
+        const sameLogs=row.state.match.status==='COMPLETED'&&JSON.stringify(row.state.pointLog)===JSON.stringify(match.pointLog)
+          &&JSON.stringify(row.state.match.decisions)===JSON.stringify(match.decisions);
+        const previous=sameLogs?row.state:{...row.state,history:[],lastRallyLog:null,lastGameWon:null,isHandout:false};
+        const recovered=checkpointForSaved(match,previous);
+        await this.captureNow(recovered,'completed');
+      }
+    });return this.captureTail;
+  }
   capture(raw:LiveMatchState,closed?:'completed'|'abandoned'):Promise<void> {
     this.captureTail=this.captureTail.catch(()=>{}).then(()=>this.captureNow(raw,closed));return this.captureTail;
   }
@@ -130,9 +154,8 @@ export class ClubSyncEngine {
     if(this.flushing||this.replacing)return;this.flushing=true;
     try {
       await this.captureTail;
-      const settings=await this.store.settings();
       for(const original of await this.store.list()) {
-        if(!settings.some(s=>s.club===original.club&&s.device===original.device&&s.enabled)||!['pending','synced'].includes(original.status))continue;
+        if(!(await this.isEnabled(original))||!['pending','synced'].includes(original.status))continue;
         let row=original;
         try {
           // At most one immutable batch per flush. Points arriving during a request stay pending.
@@ -145,12 +168,14 @@ export class ClubSyncEngine {
             });
             if(!row.sealed)continue;
             const batch=row.sealed;
+            if(!(await this.isEnabled(row)))continue;
             const ack=await this.api.apply(row,batch);
             row=await this.store.mutate(row.key,current=>{
               if(!current||current.sealed?.id!==batch.id)throw new Error('Offline acknowledgment conflict');
               return {...current,revision:ack.revision,epoch:ack.epoch,sealed:null,status:current.events.length?'pending':ack.phase==='abandoned'?'abandoned':'synced',error:''};
             });
           }
+          if(!(await this.isEnabled(row)))continue;
           if(row.reportRequested&&!row.sealed&&!row.events.length&&['pending','synced'].includes(row.status)&&row.epoch!==null) {
             await this.api.finish(row);
             await this.store.mutate(row.key,current=>{if(!current)throw new Error('Missing completed draft');return {...current,status:'reported',error:''};});
@@ -172,6 +197,7 @@ export class ClubSyncEngine {
       }
     } finally{this.flushing=false;this.notify();}
   }
+  private async isEnabled(row:QueueRecord){return (await this.store.settings()).some(setting=>setting.club===row.club&&setting.device===row.device&&setting.enabled);}
   async retry(key:string){
     const row=(await this.store.list()).find(r=>r.key===key);if(!row)throw new Error('Draft unavailable');
     await this.store.mutate(key,current=>{if(!current)throw new Error('Draft unavailable');return {...current,status:'pending',error:''};});

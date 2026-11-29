@@ -15,7 +15,7 @@ async function queued(page:Page):Promise<QueueRecord[]>{return page.evaluate(asy
 }),dbName);}
 class Server {
   matches=new Map<string,LiveCheckpoint>();receipts=new Map<string,SyncAck>();events=new Set<string>();finished=new Set<string>();offers:TransferOffer[]=[];
-  loseFirstReply=false;lost=false;applyCalls=0;
+  loseFirstReply=false;lost=false;applyCalls=0;accessEnabled=true;
   async install(page:Page,device:string){
     // WebKit bypasses Playwright routing on service-worker-controlled pages.
     // Mock the HTTP boundary, retaining the real SDK, Auth storage and offline shell.
@@ -28,7 +28,7 @@ class Server {
           const token=[{alg:'HS256',typ:'JWT'},{sub:device,session_id:device,role:'authenticated',is_anonymous:true,exp:Math.floor(Date.now()/1000)+3600}].map(v=>Buffer.from(JSON.stringify(v)).toString('base64url')).join('.')+'.fixture';
           body={access_token:token,refresh_token:'fixture-refresh',expires_in:3600,token_type:'bearer',user:{id:device,aud:'authenticated',role:'authenticated',is_anonymous:true,app_metadata:{},user_metadata:{},created_at:new Date().toISOString()}};
         }else if(name==='club_register_device')body={device_id:device};
-        else if(name==='club_my_access')body={device_id:device,requests:[],clubs:[{club_id:club,club_name:'Court Club',role:'referee',expires_at:null}]};
+        else if(name==='club_my_access')body={device_id:device,requests:[],clubs:this.accessEnabled?[{club_id:club,club_name:'Court Club',role:'referee',expires_at:null}]:[]};
         else if(name==='club_workspace')body={policy:{public_results:false,auto_publish_reports:false},has_more:false,competitions:[],matches:[],
           players:[p1,p2].map((id,i)=>({id,club_id:club,name:i?'Sync Bob':'Sync Alice',nickname:i?'Bob':'Alice',handedness:'Right',avatar_color:'#22c55e',notes:'Private roster note',active:true,revision:1,created_at:'2026-11-01T00:00:00Z'}))};
         else if(name==='club_sync_read')body={device_id:device,matches:[...this.matches.values()].filter(m=>!args.match_id||m.id===args.match_id),offers:this.offers,
@@ -125,7 +125,13 @@ test('two devices confirm a paused handoff and the stale source keeps its offlin
   for(let i=0;i<3;i++)await page.getByTestId('score-player-1').click();
   await settings(page);await page.getByRole('button',{name:'Pause local timer for handoff',exact:true}).click();await page.getByRole('button',{name:'Sync now',exact:true}).click();
   await expect.poll(()=>[...server.matches.values()][0]?.state.isTimerRunning).toBe(false);
+  await expect.poll(async()=>(await queued(page))[0]?.status).toBe('synced');
+  await page.getByRole('button',{name:'Refresh referee assignments',exact:true}).click();
   const receiving=await browser.newContext({baseURL:'http://127.0.0.1:5183',serviceWorkers:'block',viewport:{width:320,height:812}});const target=await receiving.newPage();await server.install(target,deviceB);await open(target);
+  // A newer checkpoint arrives after the source reviewed the assignment.
+  [...server.matches.values()][0].revision++;
+  await page.getByLabel('Receiving device').selectOption(deviceB);await page.getByRole('button',{name:'Offer paused match',exact:true}).click();
+  await expect(page.getByText(/Checkpoint updated\. Review/)).toBeVisible();expect(server.offers).toHaveLength(0);
   await page.getByLabel('Receiving device').selectOption(deviceB);await page.getByRole('button',{name:'Offer paused match',exact:true}).click();await expect.poll(()=>server.offers.length).toBe(1);
   await target.getByRole('button',{name:'Refresh referee assignments',exact:true}).click();await target.getByRole('button',{name:'Accept paused match',exact:true}).click();
   await expect(target.getByText(/Handoff accepted/)).toBeVisible();expect([...server.matches.values()][0].assigned_device_id).toBe(deviceB);
@@ -140,7 +146,7 @@ test('two devices confirm a paused handoff and the stale source keeps its offlin
   expect((await queued(page))[0].state.p1CurrentScore).toBe(5);await receiving.close();
 });
 
-test('retains the local score and exports the original queue when IndexedDB records are damaged',async({page,context})=>{
+test('retains the local score and exports the original queue when IndexedDB records are damaged',async({page,context},testInfo)=>{
   const server=new Server();await server.install(page,deviceA);await open(page,true);await start(page);await context.setOffline(true);
   await page.getByTestId('score-player-1').click();await expect.poll(async()=>(await queued(page))[0]?.state.p1CurrentScore).toBe(1);
   await page.evaluate(async name=>new Promise<void>((resolve,reject)=>{
@@ -155,7 +161,58 @@ test('retains the local score and exports the original queue when IndexedDB reco
   await settings(page);
   const download=page.waitForEvent('download',{predicate:value=>value.suggestedFilename()==='letty-sync-queue-backup.json'});
   await page.getByRole('button',{name:'Back up local sync queue',exact:true}).click();
-  const file=await download;const exported=JSON.parse(await readFile((await file.path())!,'utf8'));
-  expect(exported.records[0]).toMatchObject({revision:-1,state:{p1CurrentScore:1}});
+  const file=await download;const path=testInfo.outputPath('sync-queue-backup.json');
+  // Windows Chromium can briefly retain an exclusive handle after reporting completion.
+  await expect(async()=>{
+    await file.saveAs(path);const exported=JSON.parse(await readFile(path,'utf8'));
+    expect(exported.records[0]).toMatchObject({revision:-1,state:{p1CurrentScore:1}});
+  }).toPass({timeout:10000,intervals:[100,250,1000]});
   expect((await queued(page))[0].revision).toBe(-1);expect((await queued(page))[0].state.p1CurrentScore).toBe(1);
+});
+
+test('recovers a locally saved result after Save & Exit loses its IndexedDB commit',async({page,context})=>{
+  test.setTimeout(60000);const server=new Server();await server.install(page,deviceA);await open(page,true);await waitForOffline(page);await start(page);
+  await context.setOffline(true);
+  for(let i=0;i<10;i++)await page.getByTestId('score-player-1').click();
+  await expect.poll(async()=>(await queued(page))[0]?.state.p1CurrentScore).toBe(10);
+  await page.evaluate(()=>{
+    const original=IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put=function(value,key){
+      if(this.name==='records'&&value.reportRequested)throw new DOMException('Interrupted queue commit','QuotaExceededError');
+      return key===undefined?original.call(this,value):original.call(this,value,key);
+    };
+  });
+  await page.getByTestId('score-player-1').click();await page.getByRole('button',{name:'Save Match & Exit to Home',exact:true}).click();
+  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('letty_squash_database_v1')!).data.matches[0].pointLog.length)).toBe(11);
+  const interrupted=(await queued(page))[0];expect(interrupted.reportRequested).toBe(false);expect(server.finished.size).toBe(0);
+  await page.reload();
+  await expect.poll(async()=>(await queued(page))[0]?.reportRequested).toBe(true);
+  expect((await queued(page))[0]).toMatchObject({finishOperation:interrupted.finishOperation,state:{p1CurrentScore:11,pointLog:expect.any(Array)}});
+  expect((await queued(page))[0].state.pointLog).toHaveLength(11);
+  await context.setOffline(false);await expect.poll(()=>server.finished.size,{timeout:15000}).toBe(1);
+  await expect.poll(async()=>(await queued(page))[0]?.status).toBe('reported');
+  await page.reload();expect(server.finished.size).toBe(1);
+});
+
+test('pauses sync offline, retains queued changes on reload and validates access before resuming',async({page,context},testInfo)=>{
+  const server=new Server();await server.install(page,deviceA);await open(page,true);await waitForOffline(page);await start(page);
+  await context.setOffline(true);await page.getByTestId('score-player-1').click();
+  await expect.poll(async()=>(await queued(page))[0]?.state.p1CurrentScore).toBe(1);
+  await page.getByRole('button',{name:'Home',exact:true}).click();await page.getByTitle('Settings',{exact:true}).click();await page.getByRole('button',{name:'Data',exact:true}).click();
+  const before=(await queued(page))[0];
+  await page.getByRole('button',{name:'Pause all automatic club sync',exact:true}).click();
+  await expect(page.getByRole('region',{name:'Local club sync controls'}).getByRole('status')).toContainText('Automatic sync paused');
+  expect((await queued(page))[0]).toEqual(before);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:testInfo.outputPath('offline-sync-paused.png'),fullPage:true});
+  await page.reload();await page.getByRole('button',{name:'Resume Match',exact:true}).click();
+  await context.setOffline(false);await settings(page);
+  await expect(page.getByLabel('Enable live sync on this device')).not.toBeChecked();
+  await page.getByRole('button',{name:'Sync now',exact:true}).click();expect(server.applyCalls).toBe(0);
+  server.accessEnabled=false;await page.getByLabel('Enable live sync on this device').click();
+  await expect(page.getByRole('region',{name:'Offline club sync'}).getByRole('alert')).toContainText('Approved referee access required');
+  await expect(page.getByLabel('Enable live sync on this device')).not.toBeChecked();expect(server.applyCalls).toBe(0);
+  server.accessEnabled=true;
+  await page.getByLabel('Enable live sync on this device').click();await expect(page.getByLabel('Enable live sync on this device')).toBeChecked();
+  await page.getByRole('button',{name:'Sync now',exact:true}).click();await expect.poll(()=>[...server.matches.values()][0]?.state.p1CurrentScore).toBe(1);
 });
