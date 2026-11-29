@@ -1,6 +1,6 @@
 # Club database foundation
 
-Implements [#21](https://github.com/sergeyopaic/LettySquash/issues/21) and [#22](https://github.com/sergeyopaic/LettySquash/issues/22), the first parts of [#4](https://github.com/sergeyopaic/LettySquash/issues/4). The browser still stores match data locally. Optional club Auth/approval is described in the [device-access setup and operator runbook](../docs/notes/CLUB_DEVICE_ACCESS.md). No cloud project or data migration is created automatically.
+Implements [#21](https://github.com/sergeyopaic/LettySquash/issues/21), [#22](https://github.com/sergeyopaic/LettySquash/issues/22) and [#23](https://github.com/sergeyopaic/LettySquash/issues/23), parts of [#4](https://github.com/sergeyopaic/LettySquash/issues/4). Local scoring remains available; configured installations can share a roster and explicitly submit/publish completed results. See the [device-access/operator runbook](../docs/notes/CLUB_DEVICE_ACCESS.md) and [shared-data/migration runbook](../docs/notes/CLUB_SHARED_DATA.md). No cloud project or automatic data migration is created.
 
 ## Schema and trust boundary
 
@@ -11,11 +11,11 @@ Apply the SQL files in `migrations/` once, in filename order, as the database ow
 | `clubs` | Tenant identity | Active staff read their clubs |
 | `club_principals` | Stable actor, separate from a player profile | Read own auth binding |
 | `club_memberships` | Role, expiry and revocation per club | Read own memberships; owner/manager read club memberships |
-| `club_players` | Club roster including private staff notes | Active staff read; owner/manager insert, edit and archive |
+| `club_players` | Club roster including private staff notes | Active staff read; owner/manager edit/archive via RPC |
 | `club_competitions` | Competition metadata | Active staff read |
 | `club_matches` | Match references, state, revision and publication status | Active staff read |
 
-The role matrix is an initial conservative policy for the referee application. Owner and manager cannot change memberships through raw table writes. Client match and competition writes are denied until checked server operations exist; the `revision` column alone does not implement concurrency control. A viewer has no access to raw roster, match state or notes, even when a match says `published`. A separate safe projection must implement the agreed visibility policy in #23.
+Raw membership, roster and match writes are denied to clients. Restricted RPCs implement device decisions, revision-checked roster/result edits and reasoned publication/withdrawal. Viewer has no raw roster/match/note access; `club_published_results` returns an allowlisted projection. Private/member visibility and organizer confirmation are defaults; owner explicitly chooses public/automatic-publication policy.
 
 Authorization checks live membership, registered Auth session and device grant on each statement. Authenticated anonymous identities can be approved without requiring Google/Apple login. A JWT role claim does not grant a club role. A session's effective role is capped by both membership and device grant. Revocation/expiry blocks subsequent statements with the same token; PostgreSQL transaction snapshots still apply to already running transactions. Owner bootstrapping and recovery are trusted operator tasks documented in the runbook.
 
@@ -23,7 +23,7 @@ Authorization checks live membership, registered Auth session and device grant o
 
 Composite foreign keys keep both players, competition and assigned referee in the match's club. New/refreshed assignments require a linked, active, unexpired staff identity. Revoking an assignment's actor does not destroy the historical match. Deleting an Auth account detaches the stable principal's auth binding, retaining referee attribution and denying subsequent access. Retention, erasure and principal recovery require their own audited server procedures; re-creating a club roster player never grants login access.
 
-Player identifiers and club identifiers cannot be changed through profile updates. Players are archived rather than deleted by clients. Server names allow 40 PostgreSQL characters and optional nicknames 18; the application must normalize text on migration. Existing local IDs (including demo IDs) need an explicit mapping to server UUIDs. Full match JSON is provisional storage, not a validated scoring contract or public payload. There are no client result-write operations in this stage.
+Player/club identity cannot change through profile updates; players are archived instead of deleted. Server names allow 40 characters and nicknames 18; migration rejects oversized historical names instead of truncating. Origin-scoped mappings allocate server UUIDs for old local IDs. Completed result RPCs validate a bounded summary contract; raw state is never exposed as public JSON. Detailed local scoring logs and bracket scheduling remain in the original backup.
 
 ## Repeatable tests
 
@@ -37,12 +37,11 @@ Without `LETTY_TEST_DATABASE_URL`, the database suite uses an ephemeral in-memor
 
 The `club-database` CI job runs the same tests on a fresh PostgreSQL 17 service. To repeat that path with your own disposable local PostgreSQL instance, create an empty database named `letty_test`, set `LETTY_TEST_DATABASE_URL` to `postgres://USER:PASSWORD@127.0.0.1:5432/letty_test`, then run `npm run test:db`. Setup refuses non-loopback URLs, other database names, URL query/fragment overrides and existing Auth/club schemas. It creates test roles and schemas, never drops them; reset the disposable database outside the harness before another run. This is deliberately unsuitable for any shared or production database.
 
-The tests cover positive roster management, tenant filtering and write denial, per-club roles, expiry/revocation, self-promotion, direct match writes, foreign-key isolation, referee eligibility and identity deletion. They also cover device enrollment, approval, verification attempts, request limits, per-session role caps and operator bootstrap. PostgreSQL CI tests concurrent administrative revocation. CI retains the local-mode browser suite and adds a configured club UI fixture. This does not test a deployed Supabase gateway, real CAPTCHA, concurrent result writes or backup restoration into a server.
+Tests cover roster revisions, tenant isolation, roles, expiry/revocation, device enrollment, operation idempotency, completed-score validation, publication/correction/withdrawal, public projection privacy and atomic/repeatable migration. PostgreSQL CI also tests concurrent revocation and competing result submissions. Browser fixtures exercise actual scoring with shared roster copies and public viewing without signup. A deployed Supabase gateway, real CAPTCHA and production migration acceptance still require staging verification.
 
 ## Following PRs
 
-1. [#23 — shared roster and results](https://github.com/sergeyopaic/LettySquash/issues/23): match-data integration, safe published projection, result revisions and migration from local backups.
-2. [#24 — offline synchronization](https://github.com/sergeyopaic/LettySquash/issues/24): expected versions, idempotent operations and referee handoff.
+1. [#24 — offline synchronization](https://github.com/sergeyopaic/LettySquash/issues/24): offline queue, active match versions/ownership and referee handoff. Completed-result expected revisions and operation IDs already exist; live event synchronization is separate.
 
 Provider/deployment selection, owner recovery and public-result visibility remain release decisions. Do not deploy the foundation as a finished club service.
 

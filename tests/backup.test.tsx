@@ -217,7 +217,7 @@ describe('damaged database protection', () => {
     act(() => result.current.restoreDatabaseBackup(createBackup(snapshot)));
     expect(result.current.savedDataNeedsReview).toBe(false);
     expect(result.current.players).toHaveLength(2);
-    expect(loadDatabase()).toEqual(snapshot);
+    expect(loadDatabase()).toEqual({ ...snapshot, originId: expect.any(String) });
     expect(localStorage.getItem(`${DATABASE_KEY}_recovery`)).toBe('{broken');
   });
   it('keeps the first and latest damaged versions when recovery already existed', () => {

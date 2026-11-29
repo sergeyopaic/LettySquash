@@ -1,6 +1,6 @@
 # Club device access — issue #22
 
-The implementation is optional. With no club environment variables, the current local referee application behaves as before and makes no Auth requests. Club access appears under **Settings → Data** only when a Supabase URL and publishable key are configured. Scores, roster and history remain local until #23; approving a device does not upload or replace local data.
+The implementation is optional. With no club environment variables, the local referee application behaves as before and makes no Auth requests. Club access appears under **Settings → Data** only when a Supabase URL and publishable key are configured. Approving a device does not upload or replace local data; shared roster/result operations are described in the [#23 runbook](CLUB_SHARED_DATA.md).
 
 ## Referee and organizer flow
 

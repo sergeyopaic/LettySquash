@@ -38,6 +38,7 @@ test('anonymous device requests approval, retains its code after reload and refr
     } else if (path === '/rest/v1/rpc/club_my_access') body = { device_id: device,
       requests: pending ? [{ id: pending.id, club_id: club, club_name: 'Court Club', status: approved ? 'approved' : 'pending', expires_at: '2030-01-01T00:00:00Z' }] : [],
       clubs: approved ? [{ club_id: club, club_name: 'Court Club', role: 'referee', expires_at: '2030-01-01T00:00:00Z' }] : [] };
+    else if(path==='/rest/v1/rpc/club_workspace')body={players:[],competitions:[],matches:[],policy:{public_results:false,auto_publish_reports:false},has_more:false};
     else throw new Error(`Unexpected Auth/RPC request: ${path}`);
     await route.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } });
   });
@@ -86,7 +87,8 @@ test('organizer verifies a request and explicitly confirms device revocation', a
     } else if (path === '/rest/v1/rpc/club_revoke_access') {
       expect(route.request().postDataJSON()).toEqual({ target_club: club, target_device: 'referee-device', target_principal: null });
       revoked = true; body = { status: 'revoked' };
-    } else throw new Error(`Unexpected Auth/RPC request: ${path}`);
+    } else if(path==='/rest/v1/rpc/club_workspace')body={players:[],competitions:[],matches:[],policy:{public_results:false,auto_publish_reports:false},has_more:false};
+    else throw new Error(`Unexpected Auth/RPC request: ${path}`);
     await route.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } });
   });
   await openAccess(page);

@@ -9,6 +9,8 @@ const fail = (): never => { throw new Error('This backup contains inconsistent m
 
 /** Import-only checks: old local records are retained, never silently rewritten. */
 const validateMatch = (match: SquashMatch) => {
+  if (match.clubId && (match.player1.clubId !== match.clubId || match.player2.clubId !== match.clubId
+    || !match.player1.cloudPlayerId || !match.player2.cloudPlayerId)) fail();
   const players = new Set([match.player1.id, match.player2.id]);
   const maxGames = match.matchFormat === 'BEST_OF_5' ? 5 : match.matchFormat === 'BEST_OF_3' ? 3 : 1;
   const needed = Math.ceil(maxGames / 2);

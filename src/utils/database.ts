@@ -3,6 +3,7 @@ import { INITIAL_COMPETITIONS, INITIAL_FOLDERS, INITIAL_MATCHES, INITIAL_PLAYERS
 import { arrayOf, isCompetition, isFolder, isLiveMatch, isMatch, isPlayer, isSettings, loadFromStorage, type StorageLoadIssue } from './storage';
 
 export interface DatabaseSnapshot {
+  originId?: string;
   players: Player[];
   matches: SquashMatch[];
   competitions: Competition[];
@@ -19,7 +20,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
 export const isDatabaseSnapshot = (value: unknown): value is DatabaseSnapshot => {
   if (!value || typeof value !== 'object') return false;
   const data = value as Record<string, unknown>;
-  return arrayOf(isPlayer)(data.players) && arrayOf(isMatch)(data.matches)
+  return (data.originId === undefined || (typeof data.originId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.originId)))
+    && arrayOf(isPlayer)(data.players) && arrayOf(isMatch)(data.matches)
     && arrayOf(isCompetition)(data.competitions) && arrayOf(isFolder)(data.folders)
     && isSettings(data.settings) && isLiveMatch(data.activeMatchState);
 };

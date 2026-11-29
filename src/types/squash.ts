@@ -15,6 +15,8 @@ export interface Folder {
 
 export interface Player {
   id: string;
+  clubId?: string;
+  cloudPlayerId?: string;
   // Present once this player has been through the (not-yet-built) cloud sync flow.
   // Optional for now — see SyncMetadata below — so nothing here is a real dependency
   // on Phase 2 shipping.
@@ -82,6 +84,7 @@ export type MatchStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED' | 'PAUSED'
 
 export interface SquashMatch {
   id: string;
+  clubId?: string;
   date: string;
   player1: Player;
   player2: Player;
