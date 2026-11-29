@@ -152,6 +152,7 @@ function ConnectedClubAccess({ api }: { api: ClubAccessApi }) {
           <p className="break-words font-semibold">{device.name} — {device.role} — {deviceStatus(device)}</p>
           <p>Approved: {date(device.approved_at)}. Last seen: {date(device.last_seen_at)}.</p>
           <p>Expires: {date(device.expires_at)}</p>
+          {device.membership_expires_at && <p>Membership expires: {date(device.membership_expires_at)}</p>}
           {device.role !== 'owner' && (device.role !== 'manager' || current?.role === 'owner') && deviceStatus(device) === 'Active' && <div className="flex flex-wrap gap-2">
             <button className={button} disabled={busy} onClick={() => setConfirmation({ device, all: false })}>Revoke this device</button>
             {device.membership_role !== 'owner' && (device.membership_role !== 'manager' || current?.role === 'owner') && <button className={button} disabled={busy} onClick={() => setConfirmation({ device, all: true })}>Revoke all devices for this member</button>}

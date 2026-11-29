@@ -460,6 +460,13 @@ describe('device enrollment and administration RPCs', () => {
     expect((await act(owner, () => rpc('club_admin_access', clubA))).devices).toEqual(expect.arrayContaining([expect.objectContaining({ device_id: deviceId(referee), session_active: false })]));
   }));
 
+  it('reports the earlier of device and membership expiry to the user', () => deviceFlow(async () => {
+    await db.query("update public.club_memberships set expires_at = '2030-01-01T00:00:00Z' where principal_id = $1", [principal(referee)]);
+    await db.query("update public.club_device_access set expires_at = '2031-01-01T00:00:00Z' where device_id = $1", [deviceId(referee)]);
+    const grants = (await act(referee, () => rpc('club_my_access'))).clubs as { expires_at: string }[];
+    expect(Date.parse(grants[0].expires_at)).toBe(Date.parse('2030-01-01T00:00:00Z'));
+  }));
+
   it('enforces request and registration limits across sessions of one identity', () => deviceFlow(async () => {
     await request();
     const registered = await act(31, () => rpc('club_my_access'));

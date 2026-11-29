@@ -233,7 +233,7 @@ begin
       'expires_at', r.expires_at) order by r.created_at desc)
       from public.club_access_requests r join public.clubs c on c.id = r.club_id where r.device_id = device), '[]'::jsonb),
     'clubs', coalesce((select jsonb_agg(jsonb_build_object('club_id', c.id, 'club_name', c.name,
-      'role', club_private.effective_role(m.role, a.role), 'expires_at', a.expires_at))
+      'role', club_private.effective_role(m.role, a.role), 'expires_at', least(a.expires_at, m.expires_at)))
       from public.club_device_access a join public.club_memberships m on m.club_id = a.club_id and m.principal_id = a.principal_id
       join public.clubs c on c.id = a.club_id where a.device_id = device
         and club_private.has_club_role(c.id, array['owner', 'manager', 'referee', 'viewer'])), '[]'::jsonb)

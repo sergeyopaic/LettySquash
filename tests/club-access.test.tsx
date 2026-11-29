@@ -22,7 +22,7 @@ function mockApi(): ClubAccessApi {
     request: vi.fn().mockResolvedValue(undefined), admin: vi.fn().mockResolvedValue(adminData()), decide: vi.fn().mockResolvedValue(undefined), revoke: vi.fn().mockResolvedValue(undefined) };
 }
 beforeEach(() => { sessionStorage.clear(); localStorage.clear(); });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllEnvs(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllEnvs(); delete window.turnstile; });
 
 describe('club Auth and RPC transport', () => {
   it('starts anonymous Auth only after connect and forwards CAPTCHA to Auth, not application RPCs', async () => {
@@ -91,6 +91,26 @@ describe('club Auth and RPC transport', () => {
 });
 
 describe('club device interface', () => {
+  it('requires a CAPTCHA token when configured and clears it on expiry', async () => {
+    vi.stubEnv('VITE_TURNSTILE_SITE_KEY', 'site-fixture');
+    const widget: NonNullable<Window['turnstile']> = { render: vi.fn().mockReturnValue('widget'), remove: vi.fn() };
+    window.turnstile = widget;
+    const api = mockApi();
+    const view = render(<ClubAccessPanel api={api} />);
+    fireEvent.change(screen.getByLabelText('Device name'), { target: { value: 'Court phone' } });
+    await waitFor(() => expect(widget.render).toHaveBeenCalled());
+    const options = vi.mocked(widget.render).mock.calls[0][1];
+    expect((screen.getByRole('button', { name: 'Connect this device' }) as HTMLButtonElement).disabled).toBe(true);
+    act(() => options.callback('captcha-fixture'));
+    expect((screen.getByRole('button', { name: 'Connect this device' }) as HTMLButtonElement).disabled).toBe(false);
+    act(() => options['expired-callback']());
+    expect((screen.getByRole('button', { name: 'Connect this device' }) as HTMLButtonElement).disabled).toBe(true);
+    act(() => options.callback('captcha-fixture'));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect this device' }));
+    await waitFor(() => expect(api.connect).toHaveBeenCalledWith('Court phone', 'captcha-fixture'));
+    view.unmount();
+    expect(widget.remove).toHaveBeenCalledWith('widget');
+  });
   it('keeps club access hidden on installations without configuration', () => {
     render(<ClubAccessPanel api={null} />);
     expect(screen.queryByRole('region', { name: 'Club access' })).toBeNull();
@@ -140,9 +160,12 @@ describe('club device interface', () => {
     const api = mockApi();
     vi.mocked(api.restore).mockResolvedValue(ownerAccess());
     vi.mocked(api.refresh).mockResolvedValue(ownerAccess());
+    const details = adminData(); details.devices[0].membership_expires_at = '2030-01-01T00:00:00Z';
+    vi.mocked(api.admin).mockResolvedValue(details);
     render(<ClubAccessPanel api={api} />);
     fireEvent.change(await screen.findByLabelText('Approved club'), { target: { value: clubId } });
     const form = await screen.findByRole('form', { name: 'Review <script>Phone</script>' });
+    expect(screen.getByText(/Membership expires:/)).toBeTruthy();
     expect(form.querySelector('script')).toBeNull();
     fireEvent.change(within(form).getByLabelText('Verification code'), { target: { value: 'a1b2c3d4' } });
     fireEvent.change(within(form).getByLabelText('Role'), { target: { value: 'manager' } });
