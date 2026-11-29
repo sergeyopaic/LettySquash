@@ -19,6 +19,9 @@ const principal = (user: number) => id(user + 100);
 const players = [id(201), id(202), id(203), id(204)];
 const sessionId = (user: number) => id(user + 1000);
 const deviceId = (user: number) => id(user + 2000);
+const profile = (name = 'Shared Player') => ({ name, nickname: null, handedness: 'Right', avatar_color: '#22c55e', notes: 'Private roster note', active: true });
+const completedResult = () => ({ date: '2026-11-29T00:00:00.000Z', matchFormat: 'SINGLE_GAME', matchType: 'FRIENDLY', targetPoints: 11,
+  twoPointGap: true, p1HandicapStart: 0, p2HandicapStart: 0, games: [{ p1Score: 11, p2Score: 5 }], durationSeconds: 600, notes: 'Private match note' });
 
 async function asUser<T>(user: number | null, action: () => Promise<T>, role = 'authenticated'): Promise<T> {
   await db.exec('begin');
@@ -85,6 +88,8 @@ beforeAll(async () => {
   `);
   await db.exec(await readFile(new URL('../../supabase/migrations/202611290001_club_foundation.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../../supabase/migrations/202611290002_device_access.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../../supabase/migrations/202611290003_shared_data.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../../supabase/migrations/202611290004_local_import.sql', import.meta.url), 'utf8'));
   await db.query('insert into public.clubs (id, name) values ($1, $2), ($3, $4)', [clubA, 'Club A', clubB, 'Club B']);
   for (const user of [owner, manager, referee, viewer, outsider, dual, revoked, expired, ownerB]) {
     await db.query('insert into auth.users (id) values ($1)', [id(user)]);
@@ -140,23 +145,22 @@ describe('club foundation: actual PostgreSQL grants, RLS and constraints', () =>
 
   it.each([owner, manager])('roster manager %s can create, edit and archive own players', async user => {
     await asUser(user, async () => {
-      const inserted = await db.query(`insert into public.club_players (club_id, name, nickname)
-        values ($1, 'Alex van Loggerenberg', 'Alex') returning id`, [clubA]);
-      const changed = await db.query(`update public.club_players set active = false, name = 'Alex' where id = $1 returning active`, [inserted.rows[0].id]);
-      expect(changed.rows).toEqual([{ active: false }]);
+      await rpc('club_save_player', clubA, id(7101), 0, profile('Alex van Loggerenberg'), id(7201));
+      const changed = await rpc('club_save_player', clubA, id(7101), 1, { ...profile('Alex'), active: false }, id(7202));
+      expect(changed).toEqual({ player_id: id(7101), revision: 2 });
     });
   });
 
   it('cannot read or mutate another club even as an owner', async () => {
     await expect(asUser(owner, () => db.query('insert into public.club_players (club_id, name) values ($1, $2)', [clubB, 'Intruder']))).rejects.toMatchObject({ code: '42501' });
     await asUser(owner, async () => {
-      expect((await db.query("update public.club_players set name = 'Intruder' where club_id = $1 returning id", [clubB])).rows).toEqual([]);
+      await expect(db.query("update public.club_players set name = 'Intruder' where club_id = $1 returning id", [clubB])).rejects.toMatchObject({ code: '42501' });
     });
   });
 
   it.each([referee, viewer, outsider, revoked, expired])('non-manager %s cannot edit the roster', async user => {
     await expect(asUser(user, () => db.query('insert into public.club_players (club_id, name) values ($1, $2)', [clubA, 'Intruder']))).rejects.toMatchObject({ code: '42501' });
-    expect(await asUser(user, async () => (await db.query("update public.club_players set name = 'Intruder' returning id")).rows)).toEqual([]);
+    await expect(asUser(user, () => db.query("update public.club_players set name = 'Intruder' returning id"))).rejects.toMatchObject({ code: '42501' });
   });
 
   it.each([viewer, outsider, revoked, expired])('user %s cannot see raw data, including published results', async user => {
@@ -248,10 +252,9 @@ describe('club foundation: actual PostgreSQL grants, RLS and constraints', () =>
   });
 
   it('enforces name and nickname bounds at the database boundary', async () => {
-    await expect(asUser(owner, () => db.query('insert into public.club_players (club_id, name) values ($1, $2)', [clubA, 'x'.repeat(41)]))).rejects.toMatchObject({ code: '23514' });
-    await expect(asUser(owner, () => db.query('insert into public.club_players (club_id, name, nickname) values ($1, $2, $3)', [clubA, 'Alex', 'x'.repeat(19)]))).rejects.toMatchObject({ code: '23514' });
-    await expect(asUser(owner, () => db.query('insert into public.club_players (club_id, name) values ($1, $2)', [clubA, ' '.repeat(40) + 'A']))).rejects.toMatchObject({ code: '23514' });
-    await expect(asUser(owner, () => db.query('insert into public.club_players (club_id, name) values ($1, $2)', [clubA, '   ']))).rejects.toMatchObject({ code: '23514' });
+    for (const value of [profile('x'.repeat(41)), { ...profile('Alex'), nickname: 'x'.repeat(19) }, profile(' '.repeat(40)+'A'), profile('   ')]) {
+      await expect(asUser(owner, () => rpc('club_save_player', clubA, id(7101), 0, value, id(7201)))).rejects.toMatchObject({ code: '23514' });
+    }
   });
 });
 
@@ -295,6 +298,155 @@ async function request(user = 31, club = clubA, requestId = id(5001), session = 
   await act(user, () => rpc('club_register_device', `Phone ${user}`), session);
   return act(user, () => rpc('club_request_access', club, requestId, 'A1B2C3D4'), session);
 }
+
+async function report(user = referee, match = id(7501), revision = 0, payload = completedResult(), reason = 'Corrected score', operation = id(7601)) {
+  return act(user, () => rpc('club_report_result', clubA, match, players[0], players[1], null, payload, revision, reason, operation));
+}
+
+describe('shared club data and result lifecycle', () => {
+  const manifest=()=>({players:[{localId:'dev1',...profile('Migrated A'),createdAt:'2026-11-01T00:00:00Z'},{localId:'dev2',...profile('Migrated B'),createdAt:'2026-11-01T00:00:00Z'}],
+    competitions:[{localId:'league1',name:'Local league',format:'LEAGUE'}],
+    matches:[{localId:'old-match',player1LocalId:'dev1',player2LocalId:'dev2',competitionLocalId:'league1',result:completedResult()}]});
+  it('imports a complete batch atomically, remaps legacy IDs, and does not republish historical results',()=>deviceFlow(async()=>{
+    await act(owner,()=>rpc('club_data_policy',clubA,false,true));
+    const first=await act(owner,()=>rpc('club_import_local',clubA,id(7801),manifest(),id(7901)));
+    expect(first).toEqual({players_added:2,competitions_added:1,matches_added:1});
+    expect(await act(owner,()=>rpc('club_import_local',clubA,id(7801),manifest(),id(7901)))).toEqual(first);
+    expect(await act(owner,()=>rpc('club_import_local',clubA,id(7801),manifest(),id(7902)))).toEqual({players_added:0,competitions_added:0,matches_added:0});
+    const imported=(await db.query("select * from public.club_matches where state->>'player1Name'='Migrated A'")).rows[0];
+    expect(imported.publication_status).toBe('reported');
+    expect(imported.player1_id).not.toBe('dev1');
+    expect(imported.competition_id).not.toBeNull();
+    expect((await db.query('select * from public.club_result_revisions where match_id=$1',[imported.id])).rows).toHaveLength(1);
+  }));
+  it('rolls back every imported row when the last match is invalid',()=>deviceFlow(async()=>{
+    const data=manifest();data.matches.push({...data.matches[0],localId:'bad-match',result:{...completedResult(),games:[{p1Score:3,p2Score:2}]}});
+    await expect(act(owner,()=>rpc('club_import_local',clubA,id(7801),data,id(7901)))).rejects.toMatchObject({code:'23514'});
+    expect((await db.query('select * from public.club_players where club_id=$1',[clubA])).rows).toHaveLength(2);
+    expect((await db.query('select * from public.club_import_records')).rows).toHaveLength(0);
+    expect((await db.query('select * from public.club_data_operations')).rows).toHaveLength(0);
+  }));
+  it('never overwrites club edits during repeat migration and rejects changed source records',()=>deviceFlow(async()=>{
+    await act(owner,()=>rpc('club_import_local',clubA,id(7801),manifest(),id(7901)));
+    const player=(await db.query("select * from public.club_players where name='Migrated A'")).rows[0];
+    await act(manager,()=>rpc('club_save_player',clubA,player.id,1,profile('Edited on server'),id(7902)));
+    await act(owner,()=>rpc('club_import_local',clubA,id(7801),manifest(),id(7903)));
+    expect((await db.query('select name from public.club_players where id=$1',[player.id])).rows).toEqual([{name:'Edited on server'}]);
+    const changed=manifest();changed.players[0].name='Different source name';
+    await expect(act(owner,()=>rpc('club_import_local',clubA,id(7801),changed,id(7904)))).rejects.toMatchObject({code:'40001'});
+  }));
+  it('limits migration to organizers of the target club and denies raw revision/operation access',()=>deviceFlow(async()=>{
+    for(const user of [referee,viewer,ownerB,revoked])await expect(act(user,()=>rpc('club_import_local',clubA,id(7801),manifest(),id(7901)))).rejects.toMatchObject({code:'42501'});
+    for(const table of ['club_result_revisions','club_data_operations','club_import_records'])
+      await expect(act(owner,()=>db.query(`delete from public.${table}`))).rejects.toMatchObject({code:'42501'});
+    const broken=manifest();broken.matches[0].player2LocalId=players[2];
+    await expect(act(owner,()=>rpc('club_import_local',clubA,id(7801),broken,id(7901)))).rejects.toMatchObject({code:'23514'});
+  }));
+  it('returns shared roster/history only to approved staff in that club', () => deviceFlow(async () => {
+    expect((await act(referee, () => rpc('club_workspace', clubA))).players).toHaveLength(2);
+    for (const user of [viewer, outsider, revoked, ownerB]) await expect(act(user, () => rpc('club_workspace', clubA))).rejects.toMatchObject({ code: '42501' });
+    expect((await act(ownerB, () => rpc('club_workspace', clubB))).players).toHaveLength(2);
+  }));
+  it('uses roster revisions, idempotency and immutable tenant identity', () => deviceFlow(async () => {
+    const first = await act(owner, () => rpc('club_save_player', clubA, id(7101), 0, profile(), id(7201)));
+    expect(await act(owner, () => rpc('club_save_player', clubA, id(7101), 0, profile(), id(7201)))).toEqual(first);
+    await expect(act(owner, () => rpc('club_save_player', clubA, id(7101), 0, profile('Stale'), id(7202)))).rejects.toMatchObject({ code: '40001' });
+    await expect(act(owner, () => rpc('club_save_player', clubB, id(7101), 1, profile(), id(7202)))).rejects.toMatchObject({ code: '42501' });
+    await expect(act(referee, () => rpc('club_save_player', clubA, id(7101), 1, profile(), id(7202)))).rejects.toMatchObject({ code: '42501' });
+    await expect(act(owner, () => rpc('club_save_player', clubA, id(7101), 1, profile(), id(7201)))).rejects.toMatchObject({ code: '22023' });
+  }));
+  it('separates report from publication, retaining every revision and private reason', () => deviceFlow(async () => {
+    expect(await report()).toMatchObject({ status: 'reported', revision: 1 });
+    expect((await act(referee,()=>rpc('club_workspace',clubA))).matches).toEqual(expect.arrayContaining([expect.objectContaining({id:id(7501),can_correct:true})]));
+    expect((await act(dual,()=>rpc('club_workspace',clubA))).matches).toEqual(expect.arrayContaining([expect.objectContaining({id:id(7501),can_correct:false})]));
+    expect(await report()).toMatchObject({ status: 'reported', revision: 1 });
+    expect((await act(viewer, () => rpc('club_published_results', clubA))).results).toEqual([]);
+    await expect(act(referee, () => rpc('club_publish_result', clubA, id(7501), 1, 'publish', 'Confirmed', id(7602)))).rejects.toMatchObject({ code: '42501' });
+    await act(manager, () => rpc('club_publish_result', clubA, id(7501), 1, 'publish', 'Confirmed by organizer', id(7602)));
+    const published = await act(viewer, () => rpc('club_published_results', clubA));
+    expect((await act(referee,()=>rpc('club_workspace',clubA))).matches).toEqual(expect.arrayContaining([expect.objectContaining({id:id(7501),can_correct:false})]));
+    expect(published.results).toMatchObject([{ id: id(7501), revision: 2, player1Name: 'Player 0', p1GamesWon: 1 }]);
+    expect(JSON.stringify(published)).not.toMatch(/Private|notes|changed_by|referee_principal_id|Confirmed by organizer/);
+    await expect(report(referee,id(7501),2,completedResult(),'Corrected',id(7603))).rejects.toMatchObject({ code: '42501' });
+    const changed = { ...completedResult(), games: [{ p1Score: 8, p2Score: 11 }] };
+    await report(manager,id(7501),2,changed,'Score sheet correction',id(7603));
+    await expect(report(manager,id(7501),2,changed,'Stale correction',id(7604))).rejects.toMatchObject({ code: '40001' });
+    const history = await act(referee, () => rpc('club_result_history', clubA, id(7501)));
+    expect(history.revisions).toMatchObject([{ revision: 3, reason: 'Score sheet correction' },{ revision: 2 },{ revision: 1 }]);
+    await act(manager, () => rpc('club_publish_result',clubA,id(7501),3,'withdraw','Duplicate fixture',id(7604)));
+    expect((await act(viewer, () => rpc('club_published_results',clubA))).results).toEqual([]);
+    expect((await db.query('select * from public.club_matches where id=$1',[id(7501)])).rows).toHaveLength(1);
+    expect((await act(referee, () => rpc('club_result_history',clubA,id(7501)))).revisions).toHaveLength(4);
+  }));
+  it('defaults to private results and requires an explicit owner policy change', () => deviceFlow(async () => {
+    await report();
+    await act(owner,()=>rpc('club_publish_result',clubA,id(7501),1,'publish','Confirmed',id(7602)));
+    expect((await act(ownerB,()=>rpc('club_published_results',clubA))).results).toEqual([]);
+    await expect(act(manager,()=>rpc('club_data_policy',clubA,true,true))).rejects.toMatchObject({ code:'42501' });
+    await act(owner,()=>rpc('club_data_policy',clubA,true,true));
+    expect((await act(ownerB,()=>rpc('club_published_results',clubA))).results).toHaveLength(1);
+    expect(await report(referee,id(7502),0,completedResult(),'Reported',id(7603))).toMatchObject({status:'published'});
+    await act(owner,()=>rpc('club_data_policy',clubA,false,false));
+    expect((await act(ownerB,()=>rpc('club_published_results',clubA))).results).toEqual([]);
+  }));
+  it('allows anonymous reads only after public opt-in, with an allowlist projection',()=>deviceFlow(async()=>{
+    await report();await act(owner,()=>rpc('club_publish_result',clubA,id(7501),1,'publish','Confirmed',id(7602)));
+    await db.exec('savepoint public_check');
+    await db.query("select set_config('request.jwt.claim.sub','',true),set_config('request.jwt.claims','{}',true)");
+    await db.exec('set local role anon');
+    expect((await rpc('club_published_results',clubA)).results).toEqual([]);
+    await db.exec('reset role');await db.exec('release savepoint public_check');
+    await act(owner,()=>rpc('club_data_policy',clubA,true,false));
+    await db.query("select set_config('request.jwt.claim.sub','',true),set_config('request.jwt.claims','{}',true)");
+    await db.exec('set local role anon');
+    const result=await rpc('club_published_results',clubA);
+    expect(result.results).toHaveLength(1);expect(JSON.stringify(result)).not.toMatch(/Private|notes|reason|principal|device/);
+    await db.exec('reset role');
+  }));
+  it('rejects cross-club players, competitions, edits and revision reads', () => deviceFlow(async () => {
+    await expect(act(referee,()=>rpc('club_report_result',clubA,id(7501),players[0],players[2],null,completedResult(),0,'New',id(7601)))).rejects.toMatchObject({code:'23514'});
+    await expect(act(referee,()=>rpc('club_report_result',clubA,id(7501),players[0],players[1],id(302),completedResult(),0,'New',id(7601)))).rejects.toMatchObject({code:'23503'});
+    await report();
+    await expect(act(ownerB,()=>rpc('club_result_history',clubA,id(7501)))).rejects.toMatchObject({code:'42501'});
+    await expect(act(ownerB,()=>rpc('club_publish_result',clubA,id(7501),1,'publish','Invalid',id(7602)))).rejects.toMatchObject({code:'42501'});
+    await expect(act(viewer,()=>rpc('club_result_history',clubA,id(7501)))).rejects.toMatchObject({code:'42501'});
+  }));
+  it('requires a reason for corrections and preserves match identity', () => deviceFlow(async () => {
+    await report();
+    await expect(report(manager,id(7501),1,completedResult(),' ',id(7602))).rejects.toMatchObject({code:'23514'});
+    await expect(act(manager,()=>rpc('club_report_result',clubA,id(7501),players[1],players[0],null,completedResult(),1,'Swap',id(7602)))).rejects.toMatchObject({code:'23514'});
+    await expect(act(owner,()=>rpc('club_publish_result',clubA,id(7501),1,'withdraw','',id(7602)))).rejects.toMatchObject({code:'23514'});
+  }));
+  it('repairs a provisional foundation record with canonical names and completed status',()=>deviceFlow(async()=>{
+    const legacy=(await db.query('select * from public.club_matches where club_id=$1',[clubA])).rows[0];
+    await report(manager,String(legacy.id),0,completedResult(),'Verified old score sheet',id(7601));
+    const repaired=(await db.query('select * from public.club_matches where id=$1',[legacy.id])).rows[0];
+    expect(repaired.play_status).toBe('COMPLETED');expect(repaired.state).toMatchObject({player1Name:'Player 0',player2Name:'Player 1'});
+  }));
+  it('orders private and published history by played date rather than batch upload time',()=>deviceFlow(async()=>{
+    await report(referee,id(7501),0,{...completedResult(),date:'2026-11-01T00:00:00Z'},'New',id(7601));
+    await report(referee,id(7502),0,completedResult(),'New',id(7602));
+    const history=(await act(referee,()=>rpc('club_workspace',clubA))).matches as {id:string}[];
+    expect(history.filter(m=>[id(7501),id(7502)].includes(m.id)).map(m=>m.id)).toEqual([id(7502),id(7501)]);
+    await act(manager,()=>rpc('club_publish_result',clubA,id(7501),1,'publish','Confirmed',id(7603)));
+    await act(manager,()=>rpc('club_publish_result',clubA,id(7502),1,'publish','Confirmed',id(7604)));
+    const published=(await act(viewer,()=>rpc('club_published_results',clubA))).results as {id:string}[];
+    expect(published.map(m=>m.id)).toEqual([id(7502),id(7501)]);
+  }));
+  it.each([
+    { games: [{p1Score:10,p2Score:5}] },{games:[{p1Score:12,p2Score:5}]},{games:[{p1Score:11,p2Score:10}]},
+    {games:[{p1Score:11,p2Score:5},{p1Score:11,p2Score:0}]},{matchFormat:null},{twoPointGap:null},{targetPoints:0},
+    {notes:{secret:true}},{matchFormat:'BEST_OF_3'},{p1HandicapStart:11},
+  ])('rejects invalid/incomplete score payload %j', patch => deviceFlow(async () => {
+    await expect(report(referee,id(7501),0,{...completedResult(),...patch} as ReturnType<typeof completedResult>)).rejects.toMatchObject({code:'23514'});
+    expect((await db.query('select id from public.club_matches where id=$1',[id(7501)])).rows).toHaveLength(0);
+  }));
+  it('validates deuce, sudden death and handicap games on the server', () => deviceFlow(async () => {
+    await report(referee,id(7501),0,{...completedResult(),games:[{p1Score:16,p2Score:14}]},'New',id(7601));
+    await report(referee,id(7502),0,{...completedResult(),twoPointGap:false,games:[{p1Score:11,p2Score:10}]},'New',id(7602));
+    await report(referee,id(7503),0,{...completedResult(),p1HandicapStart:4,games:[{p1Score:4,p2Score:11}]},'New',id(7603));
+  }));
+});
 
 describe('device enrollment and administration RPCs', () => {
   it('registers anonymous technical identities without granting any club access', () => deviceFlow(async () => {
@@ -548,3 +700,33 @@ it.runIf(Boolean(process.env.LETTY_TEST_DATABASE_URL))('serializes a manager dec
     await db.query('delete from public.club_access_requests where id = $1', [id(5901)]);
   }
 }, 15_000);
+
+it.runIf(Boolean(process.env.LETTY_TEST_DATABASE_URL))('concurrent result submissions cannot overwrite a committed match revision',async()=>{
+  const first=new pg.Client({connectionString:process.env.LETTY_TEST_DATABASE_URL}),second=new pg.Client({connectionString:process.env.LETTY_TEST_DATABASE_URL});
+  try {
+    await first.connect();await second.connect();
+    for(const [client,user] of [[first,referee],[second,dual]] as const){
+      await client.query('begin');
+      await client.query("select set_config('request.jwt.claim.sub',$1,true),set_config('request.jwt.claims',$2,true)",[id(user),JSON.stringify({sub:id(user),session_id:sessionId(user)})]);
+      await client.query('set local role authenticated');await client.query("set local statement_timeout='8s'");
+    }
+    const sql='select public.club_report_result($1,$2,$3,$4,null,$5,0,$6,$7)';
+    const args=[clubA,id(7591),players[0],players[1],completedResult(),'Reported completed match'];
+    await first.query(sql,[...args,id(7691)]);
+    const pid=(await second.query('select pg_backend_pid() as pid')).rows[0].pid;
+    const attempt=second.query(sql,[...args,id(7692)]).then(()=>({code:'unexpected_success'}),error=>({code:error.code}));
+    let blocked=false;
+    for(let i=0;i<100;i++){
+      if((await db.query('select wait_event_type from pg_stat_activity where pid=$1',[pid])).rows[0]?.wait_event_type==='Lock'){blocked=true;break;}
+      await new Promise(resolve=>setTimeout(resolve,20));
+    }
+    expect(blocked).toBe(true);await first.query('commit');expect(await attempt).toEqual({code:'40001'});
+    expect((await db.query('select revision from public.club_matches where id=$1',[id(7591)])).rows).toHaveLength(1);
+    expect((await db.query('select * from public.club_result_revisions where match_id=$1',[id(7591)])).rows).toHaveLength(1);
+  } finally {
+    await Promise.allSettled([first.query('rollback'),second.query('rollback')]);await Promise.allSettled([first.end(),second.end()]);
+    await db.query('delete from public.club_data_operations where operation_id in ($1,$2)',[id(7691),id(7692)]);
+    await db.query('delete from public.club_result_revisions where match_id=$1',[id(7591)]);
+    await db.query('delete from public.club_matches where id=$1',[id(7591)]);
+  }
+},15_000);

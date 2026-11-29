@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getClubAccessApi, type AdminAccess, type ClubAccessApi, type ClubDevice, type ClubRole, type MyAccess } from '../lib/clubAccess';
 import { ModalOverlay } from './ModalOverlay';
 import { ClubCaptcha } from './ClubCaptcha';
+import { ClubDataPanel } from './ClubDataPanel';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const input = 'w-full rounded-xl border border-slate-300 p-2 text-sm text-slate-900 bg-white';
@@ -141,6 +142,7 @@ function ConnectedClubAccess({ api }: { api: ClubAccessApi }) {
         <option value="">Choose a club</option>{access.clubs.map(grant => <option key={grant.club_id} value={grant.club_id}>{grant.club_name} — {grant.role}</option>)}
       </select></label>}
       {current && <p className="text-sm">Your role: {current.role}. Access expires: {date(current.expires_at)}.</p>}
+      {current && api.data && <ClubDataPanel key={`${club}:${current.role}`} api={api.data} club={club} role={current.role} />}
       {isAdmin && admin && <div className="space-y-3">
         <h4 className="font-bold">Pending device requests</h4>
         {admin.requests.filter(request => request.status === 'pending').length === 0 && <p className="text-sm">No pending requests.</p>}

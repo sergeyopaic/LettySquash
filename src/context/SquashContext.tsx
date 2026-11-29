@@ -111,6 +111,7 @@ const SquashContext = createContext<SquashContextType | undefined>(undefined);
 export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [initialLoad] = useState(loadDatabaseWithDiagnostics);
   const initialDatabase = initialLoad.data;
+  const [originId, setOriginId] = useState(() => initialDatabase.originId ?? crypto.randomUUID());
   const [savedDataNeedsReview, setSavedDataNeedsReview] = useState(initialLoad.issues.length > 0);
   const [players, setPlayers] = useState<Player[]>(initialDatabase.players);
   const [matches, setMatches] = useState<SquashMatch[]>(initialDatabase.matches);
@@ -140,13 +141,13 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const retrySave = React.useCallback(() => {
     if (savedDataNeedsReview) return;
     try {
-      saveDatabase({ players, matches, competitions, folders, settings, activeMatchState });
+      saveDatabase({ originId, players, matches, competitions, folders, settings, activeMatchState });
       setHasStorageError(false);
     } catch (error) {
       setHasStorageError(true);
       console.warn('Letty Squash: failed to save database.', error);
     }
-  }, [players, matches, competitions, folders, settings, activeMatchState, savedDataNeedsReview]);
+  }, [originId, players, matches, competitions, folders, settings, activeMatchState, savedDataNeedsReview]);
   useEffect(retrySave, [retrySave]);
   useEffect(() => {
     if (!hasStorageError && !savedDataNeedsReview) return;
@@ -155,14 +156,16 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => window.removeEventListener('beforeunload', warnBeforeLeaving);
   }, [hasStorageError, savedDataNeedsReview]);
 
-  const exportDatabaseBackup = () => createBackup({ players, matches, competitions, folders, settings, activeMatchState });
+  const exportDatabaseBackup = () => createBackup({ originId, players, matches, competitions, folders, settings, activeMatchState });
   const restoreDatabaseBackup = (contents: string) => {
     const restored = prepareRestoredDatabase(parseBackup(contents).data);
+    restored.originId ??= crypto.randomUUID();
     // Commit one complete snapshot before touching live React state. Storage failure
     // leaves both the previous database and the current screen unchanged.
     try { saveDatabase(restored); }
     catch { throw new Error('Could not save the restored database. Storage may be full or blocked. Nothing was changed.'); }
     setSavedDataNeedsReview(false);
+    setOriginId(restored.originId);
     previousGames.current = restored.activeMatchState?.match.games.length ?? 0;
     setPlayers(restored.players);
     setMatches(restored.matches);
@@ -350,6 +353,7 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const newMatch: SquashMatch = {
       id: crypto.randomUUID(),
       date: new Date().toISOString(),
+      clubId: p1.clubId && p1.clubId === p2.clubId ? p1.clubId : undefined,
       player1: p1,
       player2: p2,
       player1ColorOverride: !!player1Color,

@@ -15,6 +15,7 @@ import { NavigationTabBar } from './components/NavigationTabBar';
 import type { TabType } from './components/NavigationTabBar';
 import type { Player } from './types/squash';
 import { Smartphone, Monitor, Wifi, Signal, BatteryMedium, Activity } from 'lucide-react';
+const PublicClubResults = React.lazy(() => import('./components/PublicClubResults'));
 
 const MainContainer: React.FC = () => {
   const { activeMatchState, getMatchById, cancelActiveMatch, hasStorageError, savedDataNeedsReview } = useSquash();
@@ -296,6 +297,10 @@ const MainContainer: React.FC = () => {
 };
 
 export default function App() {
+  const publicClub = new URLSearchParams(window.location.search).get('clubResults');
+  if (publicClub && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(publicClub)) {
+    return <React.Suspense fallback={<p>Loading club results…</p>}><PublicClubResults club={publicClub} /></React.Suspense>;
+  }
   return (
     <SingleTabGuard>
       <SquashProvider>

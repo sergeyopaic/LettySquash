@@ -5,6 +5,7 @@ const number = (value: unknown): value is number => typeof value === 'number' &&
 const text = (value: unknown): value is string => typeof value === 'string';
 const list = (value: unknown, valid: (item: unknown) => boolean) => Array.isArray(value) && value.every(valid);
 const optionalText = (value: unknown) => value === undefined || text(value);
+const optionalUuid = (value: unknown) => value === undefined || (text(value) && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value));
 const optionalNumber = (value: unknown) => value === undefined || number(value);
 const optionalBoolean = (value: unknown) => value === undefined || typeof value === 'boolean';
 const optionalEnum = (value: unknown, options: string[]) => value === undefined || options.includes(String(value));
@@ -13,6 +14,8 @@ export const isPlayer = (value: unknown): value is Player => object(value)
   && text(value.id) && text(value.name) && text(value.avatarBgColor)
   && number(value.totalMatches) && number(value.wins) && number(value.losses) && text(value.createdAt)
   && optionalText(value.nickname) && optionalText(value.notes) && optionalText(value.uuid) && optionalText(value.folderId)
+  && optionalUuid(value.clubId) && optionalUuid(value.cloudPlayerId)
+  && ((value.clubId === undefined) === (value.cloudPlayerId === undefined))
   && optionalEnum(value.handedness, ['Right', 'Left']);
 
 const isDecision = (value: unknown) => object(value) && text(value.id) && text(value.timestamp)
@@ -38,6 +41,7 @@ export const isMatch = (value: unknown): value is SquashMatch => object(value)
   && (value.pointLog === undefined || list(value.pointLog, isPoint))
   && optionalText(value.winnerId) && optionalText(value.initialServerId) && optionalEnum(value.initialServeSide, ['L', 'R'])
   && optionalText(value.notes) && optionalText(value.competitionId) && optionalNumber(value.fixtureSlot)
+  && optionalUuid(value.clubId)
   && optionalNumber(value.p1HandicapStart) && optionalNumber(value.p2HandicapStart)
   && optionalBoolean(value.twoPointGap) && optionalBoolean(value.isRated)
   && optionalBoolean(value.player1ColorOverride) && optionalBoolean(value.player2ColorOverride);
