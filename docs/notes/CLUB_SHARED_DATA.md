@@ -2,6 +2,8 @@
 
 This follows #21/#22. Configured installations expose shared data under **Settings → Data → Club access → Approved club**. Without server configuration, the referee application remains local. No cloud project or production credentials are created automatically.
 
+With #24's explicit live-sync opt-in, new linked matches use the [offline queue and handoff workflow](CLUB_OFFLINE_SYNC.md), including submission after Save & Exit. The manual workflow below applies when live sync is disabled. A live match's assigned device must finish its synced checkpoint; manual submission cannot bypass that lease.
+
 ## Referee workflow
 
 1. Obtain device approval and select the club. Its roster/history are read from the server with live session and club checks.

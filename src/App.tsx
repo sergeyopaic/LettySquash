@@ -15,6 +15,7 @@ import { NavigationTabBar } from './components/NavigationTabBar';
 import type { TabType } from './components/NavigationTabBar';
 import type { Player } from './types/squash';
 import { Smartphone, Monitor, Wifi, Signal, BatteryMedium, Activity } from 'lucide-react';
+const ClubSyncRuntime = React.lazy(() => import('./components/ClubSyncRuntime').then(module => ({default:module.ClubSyncRuntime})));
 const PublicClubResults = React.lazy(() => import('./components/PublicClubResults'));
 
 const MainContainer: React.FC = () => {
@@ -114,6 +115,7 @@ const MainContainer: React.FC = () => {
         <StorageRecoveryNotice />
         <StorageStatusBanner />
         <OfflineUpdateBanner hasActiveMatch={!!activeMatchState} hasUnsavedChanges={hasStorageError || savedDataNeedsReview} />
+        {import.meta.env.VITE_SUPABASE_URL && <React.Suspense fallback={null}><ClubSyncRuntime /></React.Suspense>}
         <div className="flex-1 overflow-y-auto app-bg-gradient relative">
           {activeTab === 'home' && (
             <DashboardView

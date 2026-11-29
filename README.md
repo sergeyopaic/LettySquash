@@ -34,6 +34,9 @@ and share a result card when it's over. Letty the otter keeps you company.
 - **Database backups** — Settings → Data exports players, history, competitions,
   settings and the active match to JSON. Restore previews the file and asks before
   replacing this device's data; a restored match starts paused.
+- **Optional club sync** — configured clubs can approve referee devices, share a
+  roster and results, opt into durable offline checkpoints and confirm referee
+  handoffs. See the [sync runbook](docs/notes/CLUB_OFFLINE_SYNC.md) for setup and limits.
 
 | Match photo styles | History | Players |
 | --- | --- | --- |
@@ -71,6 +74,8 @@ Then open the address Vite prints (http://localhost:5173 by default).
 | `npm run lint` | Run Oxlint |
 | `npm test` | Run scoring, storage, names and tournament regression tests |
 | `npm run test:e2e` | Build and test in Chromium and WebKit (install with `npx playwright install chromium webkit` first) |
+| `npm run test:db` | Test actual club SQL migrations and access boundaries; native PostgreSQL in CI |
+| `npm run test:club:e2e` | Test configured club access, results and offline handoffs with a mock gateway |
 
 ## Project notes
 
