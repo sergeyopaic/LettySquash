@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { clubLiveFixture } from '../helpers/clubLiveFixture';
+import { applyPoint } from '../../src/utils/scoringEngine';
 
 interface Database {
   query(sql: string, params?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
@@ -90,6 +92,7 @@ beforeAll(async () => {
   await db.exec(await readFile(new URL('../../supabase/migrations/202611290002_device_access.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../../supabase/migrations/202611290003_shared_data.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../../supabase/migrations/202611290004_local_import.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../../supabase/migrations/202611300001_live_sync.sql', import.meta.url), 'utf8'));
   await db.query('insert into public.clubs (id, name) values ($1, $2), ($3, $4)', [clubA, 'Club A', clubB, 'Club B']);
   for (const user of [owner, manager, referee, viewer, outsider, dual, revoked, expired, ownerB]) {
     await db.query('insert into auth.users (id) values ($1)', [id(user)]);
@@ -302,6 +305,85 @@ async function request(user = 31, club = clubA, requestId = id(5001), session = 
 async function report(user = referee, match = id(7501), revision = 0, payload = completedResult(), reason = 'Corrected score', operation = id(7601)) {
   return act(user, () => rpc('club_report_result', clubA, match, players[0], players[1], null, payload, revision, reason, operation));
 }
+
+describe('offline checkpoints and referee leases',()=>{
+  const initial=(match=id(8501))=>clubLiveFixture(clubA,match,players[0],players[1]);
+  const events=(event=id(8601))=>[{id:event,kind:'checkpoint'}];
+  const apply=(user=referee,state=initial(),revision=0,epoch:number|null=null,batch=id(8701),items=events(),abandoned=false)=>
+    act(user,()=>rpc('club_sync_apply',clubA,state.match.id,deviceId(user),revision,epoch,batch,items,state,abandoned));
+  it('replays an initial batch after a lost response without duplicating events or score',()=>deviceFlow(async()=>{
+    const state=applyPoint(initial(),initial().match.player1.id);
+    expect(await apply(referee,state)).toMatchObject({revision:1,epoch:1});
+    expect(await apply(referee,state)).toMatchObject({revision:1,epoch:1});
+    expect((await db.query('select * from public.club_sync_events')).rows).toHaveLength(1);
+    expect((await act(referee,()=>rpc('club_sync_read',clubA,id(8501)))).matches).toMatchObject([{revision:1,state:{p1CurrentScore:1}}]);
+    await expect(apply(referee,state,0,null,id(8702),events(id(8602)))).rejects.toMatchObject({code:'40001'});
+  }));
+  it('keeps independent matches separate and refuses a second referee overwriting the first',()=>deviceFlow(async()=>{
+    await apply();await apply(dual,initial(id(8502)),0,null,id(8702),events(id(8602)));
+    await expect(apply(dual,initial(),1,1,id(8703),events(id(8603)))).rejects.toMatchObject({code:'40001'});
+    expect((await act(referee,()=>rpc('club_sync_read',clubA))).matches).toHaveLength(2);
+    await expect(act(ownerB,()=>rpc('club_sync_read',clubA))).rejects.toMatchObject({code:'42501'});
+    await expect(act(viewer,()=>rpc('club_sync_read',clubA))).rejects.toMatchObject({code:'42501'});
+  }));
+  it('requires a synced pause and confirmation by the receiving device',()=>deviceFlow(async()=>{
+    await apply();
+    await expect(act(referee,()=>rpc('club_sync_offer',clubA,id(8501),deviceId(dual),1,1,id(8801),false,'Next referee'))).rejects.toMatchObject({code:'23514'});
+    const paused={...initial(),isTimerRunning:false};await apply(referee,paused,1,1,id(8702),events(id(8602)));
+    await act(referee,()=>rpc('club_sync_offer',clubA,id(8501),deviceId(dual),2,1,id(8801),false,'Next referee'));
+    await expect(apply(referee,paused,2,1,id(8703),events(id(8603)))).rejects.toMatchObject({code:'40001'});
+    await expect(act(referee,()=>rpc('club_sync_accept',clubA,id(8801),2,1,id(8802),false))).rejects.toMatchObject({code:'42501'});
+    expect(await act(dual,()=>rpc('club_sync_accept',clubA,id(8801),2,1,id(8802),false))).toMatchObject({revision:3,epoch:2,assigned_device_id:deviceId(dual)});
+    expect(await act(dual,()=>rpc('club_sync_accept',clubA,id(8801),2,1,id(8802),false))).toMatchObject({revision:3,epoch:2});
+    await expect(apply()).rejects.toMatchObject({code:'40001'});
+    await apply(dual,applyPoint(paused,paused.match.player1.id),3,2,id(8703),events(id(8603)));
+    expect((await act(dual,()=>rpc('club_sync_read',clubA,id(8501)))).matches).toMatchObject([{revision:4,epoch:2,state:{p1CurrentScore:1}}]);
+  }));
+  it('allows cancellation/expiry without moving the lease',()=>deviceFlow(async()=>{
+    const paused={...initial(),isTimerRunning:false};await apply(referee,paused);
+    await act(referee,()=>rpc('club_sync_offer',clubA,id(8501),deviceId(dual),1,1,id(8801),false,'Next referee'));
+    await act(dual,()=>rpc('club_sync_accept',clubA,id(8801),1,1,id(8802),true));
+    await apply(referee,paused,1,1,id(8702),events(id(8602)));
+    await act(referee,()=>rpc('club_sync_offer',clubA,id(8501),deviceId(dual),2,1,id(8803),false,'Next referee'));
+    await db.query("update public.club_match_transfers set expires_at=now()-interval '1 second' where id=$1",[id(8803)]);
+    await expect(act(dual,()=>rpc('club_sync_accept',clubA,id(8803),2,1,id(8804),false))).rejects.toMatchObject({code:'40001'});
+    await apply(referee,paused,2,1,id(8703),events(id(8603)));
+  }));
+  it('fences a revoked source and permits only reasoned organizer recovery from its last checkpoint',()=>deviceFlow(async()=>{
+    await apply();await act(owner,()=>rpc('club_revoke_access',clubA,deviceId(referee),null));
+    await expect(apply(referee,initial(),1,1,id(8702),events(id(8602)))).rejects.toMatchObject({code:'42501'});
+    await expect(act(dual,()=>rpc('club_sync_offer',clubA,id(8501),deviceId(owner),1,1,id(8801),true,'Recover'))).rejects.toMatchObject({code:'42501'});
+    await act(owner,()=>rpc('club_sync_offer',clubA,id(8501),deviceId(dual),1,1,id(8801),true,'Device revoked'));
+    await act(dual,()=>rpc('club_sync_accept',clubA,id(8801),2,2,id(8802),false));
+    expect((await act(dual,()=>rpc('club_sync_read',clubA,id(8501)))).matches).toMatchObject([{epoch:3,revision:3,state:{isTimerRunning:false}}]);
+  }));
+  it('blocks the legacy result API from bypassing a live lease and finalizes a saved checkpoint once',()=>deviceFlow(async()=>{
+    let state=initial();for(let i=0;i<11;i++)state=applyPoint(state,state.match.player1.id);
+    await apply(referee,state);
+    await expect(act(dual,()=>rpc('club_report_result',clubA,id(8501),players[0],players[1],null,completedResult(),0,'Bypass',id(8801)))).rejects.toMatchObject({code:'42501'});
+    await expect(act(referee,()=>db.query('select club_private.report_result_base($1,$2,$3,$4,null,$5,0,$6,$7)',[clubA,id(8501),players[0],players[1],completedResult(),'Bypass',id(8801)]))).rejects.toMatchObject({code:'42501'});
+    const finish=()=>act(referee,()=>rpc('club_sync_finish',clubA,id(8501),deviceId(referee),1,1,id(8801)));
+    expect(await finish()).toMatchObject({status:'reported',revision:1});expect(await finish()).toMatchObject({status:'reported',revision:1});
+    expect((await db.query('select * from public.club_result_revisions where match_id=$1',[id(8501)])).rows).toHaveLength(1);
+    await expect(apply(referee,state,2,1,id(8702),events(id(8602)))).rejects.toMatchObject({code:'40001'});
+  }));
+  it('rejects duplicate event IDs atomically and retains the previous checkpoint',()=>deviceFlow(async()=>{
+    await apply();const next=applyPoint(initial(),initial().match.player1.id);
+    await expect(apply(referee,next,1,1,id(8702),events())).rejects.toMatchObject({code:'23505'});
+    expect((await act(referee,()=>rpc('club_sync_read',clubA,id(8501)))).matches).toMatchObject([{revision:1,state:{p1CurrentScore:0}}]);
+  }));
+  it('does not expose raw checkpoints or let a viewer receive a handoff',()=>deviceFlow(async()=>{
+    await apply(referee,{...initial(),isTimerRunning:false});
+    await expect(act(referee,()=>rpc('club_sync_offer',clubA,id(8501),deviceId(viewer),1,1,id(8801),false,'Next'))).rejects.toMatchObject({code:'23514'});
+    for(const table of ['club_live_matches','club_sync_events','club_match_transfers'])await expect(act(owner,()=>db.query(`select * from public.${table}`))).rejects.toMatchObject({code:'42501'});
+  }));
+  it('rejects foreign player identity and malformed live state',()=>deviceFlow(async()=>{
+    const foreign=initial();foreign.match.player2.cloudPlayerId=players[2];
+    await expect(apply(referee,foreign)).rejects.toMatchObject({code:'23514'});
+    await expect(apply(referee,{...initial(),p1CurrentScore:11})).rejects.toMatchObject({code:'23514'});
+    expect((await db.query('select * from public.club_live_matches')).rows).toHaveLength(0);
+  }));
+});
 
 describe('shared club data and result lifecycle', () => {
   const manifest=()=>({players:[{localId:'dev1',...profile('Migrated A'),createdAt:'2026-11-01T00:00:00Z'},{localId:'dev2',...profile('Migrated B'),createdAt:'2026-11-01T00:00:00Z'}],
@@ -700,6 +782,42 @@ it.runIf(Boolean(process.env.LETTY_TEST_DATABASE_URL))('serializes a manager dec
     await db.query('delete from public.club_access_requests where id = $1', [id(5901)]);
   }
 }, 15_000);
+
+it.runIf(Boolean(process.env.LETTY_TEST_DATABASE_URL))('a concurrent stale checkpoint cannot cross a committed referee handoff',async()=>{
+  const first=new pg.Client({connectionString:process.env.LETTY_TEST_DATABASE_URL}),second=new pg.Client({connectionString:process.env.LETTY_TEST_DATABASE_URL});
+  const state={...clubLiveFixture(clubA,id(8591),players[0],players[1]),isTimerRunning:false};
+  try {
+    await first.connect();await second.connect();
+    await db.exec('begin');
+    await act(referee,()=>rpc('club_sync_apply',clubA,id(8591),deviceId(referee),0,null,id(8791),[{id:id(8691),kind:'checkpoint'}],state,false));
+    await act(referee,()=>rpc('club_sync_offer',clubA,id(8591),deviceId(dual),1,1,id(8891),false,'Next referee'));
+    await db.exec('commit');
+    for(const [client,user] of [[first,dual],[second,referee]] as const){
+      await client.query('begin');
+      await client.query("select set_config('request.jwt.claim.sub',$1,true),set_config('request.jwt.claims',$2,true)",[id(user),JSON.stringify({sub:id(user),session_id:sessionId(user)})]);
+      await client.query('set local role authenticated');await client.query("set local statement_timeout='8s'");
+    }
+    await first.query('select public.club_sync_accept($1,$2,1,1,$3,false)',[clubA,id(8891),id(8892)]);
+    const pid=(await second.query('select pg_backend_pid() as pid')).rows[0].pid;
+    const attempt=second.query('select public.club_sync_apply($1,$2,$3,1,1,$4,$5,$6,false)',
+      [clubA,id(8591),deviceId(referee),id(8792),JSON.stringify([{id:id(8692),kind:'score'}]),applyPoint(state,state.match.player1.id)])
+      .then(()=>({code:'unexpected_success'}),error=>({code:error.code}));
+    let blocked=false;
+    for(let i=0;i<100;i++){
+      if((await db.query('select wait_event_type from pg_stat_activity where pid=$1',[pid])).rows[0]?.wait_event_type==='Lock'){blocked=true;break;}
+      await new Promise(resolve=>setTimeout(resolve,20));
+    }
+    expect(blocked).toBe(true);await first.query('commit');expect(await attempt).toEqual({code:'40001'});
+    expect((await db.query('select assigned_device_id,epoch,revision,state from public.club_live_matches where id=$1',[id(8591)])).rows)
+      .toMatchObject([{assigned_device_id:deviceId(dual),epoch:'2',revision:'2',state:{p1CurrentScore:0}}]);
+  } finally {
+    await Promise.allSettled([first.query('rollback'),second.query('rollback')]);await Promise.allSettled([first.end(),second.end()]);await db.exec('rollback');
+    await db.query('delete from public.club_data_operations where operation_id in ($1,$2,$3,$4)',[id(8791),id(8792),id(8891),id(8892)]);
+    await db.query('delete from public.club_match_transfers where match_id=$1',[id(8591)]);
+    await db.query('delete from public.club_sync_events where match_id=$1',[id(8591)]);
+    await db.query('delete from public.club_live_matches where id=$1',[id(8591)]);
+  }
+},15_000);
 
 it.runIf(Boolean(process.env.LETTY_TEST_DATABASE_URL))('concurrent result submissions cannot overwrite a committed match revision',async()=>{
   const first=new pg.Client({connectionString:process.env.LETTY_TEST_DATABASE_URL}),second=new pg.Client({connectionString:process.env.LETTY_TEST_DATABASE_URL});

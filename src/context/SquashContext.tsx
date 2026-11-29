@@ -73,6 +73,7 @@ interface SquashContextType {
   recordDecision: (requestingPlayerId: string, decision: DecisionType) => void;
   undoLastAction: () => void;
   toggleTimer: () => void;
+  pauseForHandoff: () => void;
   proceedToGameBreak: () => void;
   skipGameBreak: () => void;
   toggleGameBreakPause: () => void;
@@ -415,6 +416,9 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const toggleTimer = () => {
     setActiveMatchState(previous => previous ? { ...previous, isTimerRunning: !previous.isTimerRunning } : previous);
   };
+  const pauseForHandoff = () => {
+    setActiveMatchState(previous => previous ? {...previous,isTimerRunning:false,isGameBreakPaused:true} : previous);
+  };
 
   const proceedToGameBreak = () => {
     setActiveMatchState(previous => previous ? {
@@ -565,6 +569,7 @@ export const SquashProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         recordDecision,
         undoLastAction,
         toggleTimer,
+        pauseForHandoff,
         proceedToGameBreak,
         skipGameBreak,
         toggleGameBreakPause,

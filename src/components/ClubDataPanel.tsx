@@ -6,7 +6,7 @@ import { createBackup, downloadBackup, parseBackup } from '../utils/backupUtils'
 
 const input='w-full rounded-xl border border-slate-300 bg-white p-2 text-sm text-slate-900';
 const button='rounded-xl bg-blue-900 px-3 py-2 text-sm font-bold text-white disabled:opacity-50';
-export function ClubDataPanel({api,club,role}:{api:ClubDataApi;club:string;role:ClubRole}) {
+export function ClubDataPanel({api,club,role,syncEnabled=false}:{api:ClubDataApi;club:string;role:ClubRole;syncEnabled?:boolean}) {
   const {matches,activeMatchState,savedDataNeedsReview,exportDatabaseBackup,restoreDatabaseBackup}=useSquash();
   const [workspace,setWorkspace]=useState<ClubWorkspace|null>(null);
   const [published,setPublished]=useState<PublishedResult[]>([]);
@@ -90,7 +90,7 @@ export function ClubDataPanel({api,club,role}:{api:ClubDataApi;club:string;role:
       }}/>}
       {eligible.length>0&&<><h5 className="font-bold">Completed local club matches</h5><ul className="space-y-2">{eligible.map(match=><li className="text-sm" key={match.id}>
         <p className="break-words">{match.player1.name} — {match.player2.name}: {match.p1GamesWon}–{match.p2GamesWon}</p>
-        {workspace.matches.some(row=>row.id===match.id)?<p>Already submitted.</p>:<button className={button} disabled={busy} onClick={()=>{void run(async()=>{
+        {workspace.matches.some(row=>row.id===match.id)?<p>Already submitted.</p>:syncEnabled?<p>For matches played with live sync, use Sync now and check the queue status. Pause live sync to submit older local history manually.</p>:<button className={button} disabled={busy} onClick={()=>{void run(async()=>{
           if(!match.player1.cloudPlayerId||!match.player2.cloudPlayerId)throw new Error('Refresh the club roster before submitting this match.');
           const operation=reportOperations.current[match.id]??=crypto.randomUUID();
           await api.report(club,match.id,match.player1.cloudPlayerId,match.player2.cloudPlayerId,null,resultPayload(match),0,'Reported completed match',operation);

@@ -1,5 +1,6 @@
 import { clubAuthStorageKey, validClubConfig } from './clubConfig';
 import { createClubDataApi, type ClubDataApi } from './clubData';
+import { createClubSyncApi, type ClubSyncApi } from './clubSync';
 export { validClubConfig } from './clubConfig';
 
 export type ClubRole = 'owner' | 'manager' | 'referee' | 'viewer';
@@ -14,6 +15,7 @@ export interface MyAccess { device_id: string; requests: AccessRequest[]; clubs:
 export interface AdminAccess { requests: AccessRequest[]; devices: ClubDevice[] }
 export interface ClubAccessApi {
   data?: ClubDataApi;
+  sync?: ClubSyncApi;
   restore(): Promise<MyAccess | null>;
   connect(name: string, captchaToken?: string): Promise<MyAccess>;
   refresh(): Promise<MyAccess>;
@@ -46,11 +48,11 @@ const messages: Record<string, string> = {
 export function createClubAccessApi(client: Transport): ClubAccessApi {
   async function rpc<T>(name: string, params?: Record<string, unknown>): Promise<T> {
     const { data, error } = await client.rpc(name, params);
-    if (error) throw new Error(error.code === '42501'
+    if (error) throw Object.assign(new Error(error.code === '42501'
       ? 'Permission denied. This session may need approval, or its access has been revoked. Refresh and contact the organizer.'
       : error.code === '40001' ? 'This record changed elsewhere. Refresh and review the latest revision before retrying.'
       : error.code === '23514' ? 'Check the player details, completed game scores and required reason. Nothing was changed.'
-      : 'The club request failed. Check your connection and try again.');
+      : 'The club request failed. Check your connection and try again.'), {code:error.code});
     if (!data || typeof data !== 'object') throw new Error('The club service returned an invalid response.');
     if ('error' in data) throw new Error(messages[String(data.error)] ?? 'The club request could not be completed.');
     return data as T;
@@ -58,6 +60,7 @@ export function createClubAccessApi(client: Transport): ClubAccessApi {
   const refresh = () => rpc<MyAccess>('club_my_access');
   return {
     data: createClubDataApi(rpc),
+    sync: createClubSyncApi(rpc),
     async restore() {
       const { data, error } = await client.auth.getSession();
       if (error) throw new Error('Could not restore this device session. Check your connection.');

@@ -39,9 +39,11 @@ The `club-database` CI job runs the same tests on a fresh PostgreSQL 17 service.
 
 Tests cover roster revisions, tenant isolation, roles, expiry/revocation, device enrollment, operation idempotency, completed-score validation, publication/correction/withdrawal, public projection privacy and atomic/repeatable migration. PostgreSQL CI also tests concurrent revocation and competing result submissions. Browser fixtures exercise actual scoring with shared roster copies and public viewing without signup. A deployed Supabase gateway, real CAPTCHA and production migration acceptance still require staging verification.
 
-## Following PRs
+## Offline checkpoints and referee handoff
 
-1. [#24 — offline synchronization](https://github.com/sergeyopaic/LettySquash/issues/24): offline queue, active match versions/ownership and referee handoff. Completed-result expected revisions and operation IDs already exist; live event synchronization is separate.
+[Issue #24](https://github.com/sergeyopaic/LettySquash/issues/24) adds migration `202611300001_live_sync.sql`: private live checkpoints, unique event receipts and expiring transfer offers. Raw table access is denied. RPCs check live device access, expected revision and assignment epoch; a confirmed target takes the lease. Legacy result submission cannot bypass an active lease. Organizer recovery fences the old lease and pauses the last known checkpoint.
+
+The client stores immutable outgoing batches in IndexedDB before sending them. Replays acknowledge the same snapshot instead of adding points again. This is explicit opt-in per club/device; no background signup or automatic migration occurs. A checkpoint includes detailed local logs, while the published result still uses the #23 projection. See the [offline-sync runbook](../docs/notes/CLUB_OFFLINE_SYNC.md) for conflicts, backups, handoffs and staging acceptance. PostgreSQL CI also tests a stale request blocked behind a concurrent handoff commit.
 
 Provider/deployment selection, owner recovery and public-result visibility remain release decisions. Do not deploy the foundation as a finished club service.
 

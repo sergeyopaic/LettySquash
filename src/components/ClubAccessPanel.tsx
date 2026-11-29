@@ -3,6 +3,7 @@ import { getClubAccessApi, type AdminAccess, type ClubAccessApi, type ClubDevice
 import { ModalOverlay } from './ModalOverlay';
 import { ClubCaptcha } from './ClubCaptcha';
 import { ClubDataPanel } from './ClubDataPanel';
+import { ClubSyncPanel } from './ClubSyncPanel';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const input = 'w-full rounded-xl border border-slate-300 p-2 text-sm text-slate-900 bg-white';
@@ -31,6 +32,7 @@ function ConnectedClubAccess({ api }: { api: ClubAccessApi }) {
   const [access, setAccess] = useState<MyAccess | null>(null);
   const [admin, setAdmin] = useState<AdminAccess | null>(null);
   const [club, setClub] = useState('');
+  const [syncClub,setSyncClub]=useState('');
   const [name, setName] = useState('');
   const [clubCode, setClubCode] = useState('');
   const [busy, setBusy] = useState(true);
@@ -142,7 +144,8 @@ function ConnectedClubAccess({ api }: { api: ClubAccessApi }) {
         <option value="">Choose a club</option>{access.clubs.map(grant => <option key={grant.club_id} value={grant.club_id}>{grant.club_name} — {grant.role}</option>)}
       </select></label>}
       {current && <p className="text-sm">Your role: {current.role}. Access expires: {date(current.expires_at)}.</p>}
-      {current && api.data && <ClubDataPanel key={`${club}:${current.role}`} api={api.data} club={club} role={current.role} />}
+      {current && current.role!=='viewer' && api.sync && <ClubSyncPanel key={`sync:${club}:${current.role}`} api={api} club={club} role={current.role} onEnabled={enabled=>setSyncClub(enabled?club:'')} />}
+      {current && api.data && <ClubDataPanel key={`${club}:${current.role}`} api={api.data} club={club} role={current.role} syncEnabled={syncClub===club} />}
       {isAdmin && admin && <div className="space-y-3">
         <h4 className="font-bold">Pending device requests</h4>
         {admin.requests.filter(request => request.status === 'pending').length === 0 && <p className="text-sm">No pending requests.</p>}
