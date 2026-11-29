@@ -7,6 +7,8 @@ export function validClubConfig(url: string | undefined, key: string | undefined
   } catch { return false; }
 }
 
+export const clubAuthStorageKey = (url: string) => `letty-club-auth:${new URL(url).href.replace(/\/+$/, '')}`;
+
 export function assertClubEnvironment(env: Record<string, string | undefined>): void {
   const url = env.VITE_SUPABASE_URL;
   const key = env.VITE_SUPABASE_PUBLISHABLE_KEY;

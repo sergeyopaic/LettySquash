@@ -1,4 +1,4 @@
-import { validClubConfig } from './clubConfig';
+import { clubAuthStorageKey, validClubConfig } from './clubConfig';
 export { validClubConfig } from './clubConfig';
 
 export type ClubRole = 'owner' | 'manager' | 'referee' | 'viewer';
@@ -90,7 +90,7 @@ export function getClubAccessApi(): ClubAccessApi | null {
     // Download the Auth SDK only for installations with club access configured.
     let client: Promise<import('@supabase/supabase-js').SupabaseClient> | undefined;
     const load = () => client ??= import('@supabase/supabase-js').then(({ createClient }) => createClient(url, key, {
-      auth: { storageKey: 'letty-club-auth', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+      auth: { storageKey: clubAuthStorageKey(url), persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
     })).catch(error => { client = undefined; throw error; });
     configuredApi = createClubAccessApi({
       auth: {

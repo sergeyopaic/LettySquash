@@ -10,7 +10,7 @@ The implementation is optional. With no club environment variables, the current 
 4. The requester refreshes access or waits for the 15-second refresh while the panel is visible. Returning focus also refreshes access. Approved clubs and the effective role come from the server, never from local profile names.
 5. Owner/manager selects an approved club to see its pending requests and device list. **Revoke this device** and **Revoke all devices for this member** have separate confirmations. Both act only inside that club. Local match drafts remain available.
 
-The code is a human verification aid, not a bearer invitation. It expires after 30 minutes, is hashed in PostgreSQL, and cannot grant access without an authorized organizer. Its browser copy uses sessionStorage to survive reload in the same tab. Auth tokens use the SDK's separate `letty-club-auth` storage; neither is serialized into match backups. Losing a code requires waiting for expiry and requesting again. Retrying an uncertain network response reuses the same request ID/code.
+The code is a human verification aid, not a bearer invitation. It expires after 30 minutes, is hashed in PostgreSQL, and cannot grant access without an authorized organizer. Its browser copy uses sessionStorage to survive reload in the same tab. Auth tokens use the SDK's separate `letty-club-auth:<project-url>` storage, so changing projects cannot reuse another project's credentials; neither is serialized into match backups. Losing a code requires waiting for expiry and requesting again. Retrying an uncertain network response reuses the same request ID/code.
 
 ## Server authorization
 

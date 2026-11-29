@@ -4,7 +4,7 @@ import { ClubAccessPanel } from '../src/components/ClubAccessPanel';
 import { createClubAccessApi, validClubConfig, type ClubAccessApi, type MyAccess, type AdminAccess } from '../src/lib/clubAccess';
 import { createBackup } from '../src/utils/backupUtils';
 import { DEFAULT_SETTINGS } from '../src/utils/database';
-import { assertClubEnvironment } from '../src/lib/clubConfig';
+import { assertClubEnvironment, clubAuthStorageKey } from '../src/lib/clubConfig';
 
 const clubId = '10000000-0000-4000-8000-000000000001';
 const deviceId = '20000000-0000-4000-8000-000000000001';
@@ -83,10 +83,16 @@ describe('club Auth and RPC transport', () => {
   });
 
   it('keeps Auth tokens and request codes outside match backups', () => {
-    localStorage.setItem('letty-club-auth', JSON.stringify({ access_token: 'access-secret', refresh_token: 'refresh-secret' }));
+    localStorage.setItem(clubAuthStorageKey('https://example.supabase.co'), JSON.stringify({ access_token: 'access-secret', refresh_token: 'refresh-secret' }));
     sessionStorage.setItem('letty-club-request:test', JSON.stringify({ code: 'CODESECRET' }));
     const backup = createBackup({ players: [], matches: [], competitions: [], folders: [], settings: DEFAULT_SETTINGS, activeMatchState: null });
     expect(backup).not.toMatch(/access-secret|refresh-secret|CODESECRET|letty-club/);
+  });
+
+  it('isolates saved Auth credentials when an installation changes project or local port', () => {
+    const urls = ['https://first.supabase.co', 'https://second.supabase.co', 'http://localhost:54321', 'http://localhost:54322', 'https://proxy.example/a', 'https://proxy.example/b'];
+    expect(new Set(urls.map(clubAuthStorageKey)).size).toBe(urls.length);
+    expect(clubAuthStorageKey('https://first.supabase.co/')).toBe(clubAuthStorageKey('https://first.supabase.co'));
   });
 });
 
