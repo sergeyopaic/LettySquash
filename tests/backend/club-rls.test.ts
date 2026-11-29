@@ -49,7 +49,9 @@ beforeAll(async () => {
   const databaseUrl = process.env.LETTY_TEST_DATABASE_URL;
   if (databaseUrl) {
     const url = new URL(databaseUrl);
-    if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.pathname !== '/letty_test') {
+    if (!['postgres:', 'postgresql:'].includes(url.protocol)
+      || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+      || url.pathname !== '/letty_test' || url.search || url.hash) {
       throw new Error('Refusing database setup: use a disposable loopback database named letty_test');
     }
     const client = new pg.Client({ connectionString: databaseUrl });
