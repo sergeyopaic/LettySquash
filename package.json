@@ -11,9 +11,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "npm run build && playwright test",
-    "test:db": "vitest run tests/backend/club-rls.test.ts"
+    "test:db": "vitest run tests/backend/club-rls.test.ts",
+    "test:club:e2e": "playwright test --config playwright.club.config.ts"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
     "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",
     "lucide-react": "^1.28.0",
