@@ -21,6 +21,10 @@ and share a result card when it's over. Letty the otter keeps you company.
 - **Quick Match** — pick two players on the home screen and start refereeing.
 - **Competitions** — leagues (round-robin), interclub 4v4, groups with knockout,
   single and double elimination.
+- **King of the Court** — three or four players on one court. The rally winner
+  scores, stays on and serves; the loser goes to the back of the queue. Players can
+  join or leave between rallies, and any step can be undone. Sessions are kept
+  separately from match history and database backups.
 - **Match history** — every match with its duration, rally count, appeals and a
   game-by-game breakdown, plus a rally-flow view of how the points went.
 - **Match photo** — export a result card to share: four mascot backgrounds, a plain
@@ -49,8 +53,9 @@ The screenshots show the demo data the app starts with.
 - `localStorage` for persistence
 - Oxlint for linting
 
-On a desktop the app is shown inside an iPhone frame; a switch at the top changes
-it to fullscreen.
+On a desktop the app is a centred column. To install it on an iPhone, open the live
+demo in Safari, tap Share and choose **Add to Home Screen**; it then opens full
+screen, like an app.
 
 The `ios/` folder contains an older SwiftUI prototype requiring separate Xcode validation.
 

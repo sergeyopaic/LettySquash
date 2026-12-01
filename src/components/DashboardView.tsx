@@ -8,7 +8,7 @@ import { LettyBanner } from './LettyBanner';
 // import { FolderSelectorModal } from './FolderSelectorModal';
 import { QuickMatchCard } from './QuickMatchCard';
 import type { Player } from '../types/squash';
-import { Plus, Activity, ChevronRight, Clock, Settings, Trophy, Check } from 'lucide-react';
+import { Plus, Activity, ChevronRight, Clock, Settings, Trophy, Check, Crown } from 'lucide-react';
 import { formatMatchDateGroup } from '../utils/dateUtils';
 // import { getPlayersForFolder, getMatchesForFolder } from '../utils/folderUtils';
 import { getMatchWinnerId, sortMatchesByDateDesc } from '../utils/matchUtils';
@@ -18,6 +18,7 @@ import { COMPETITION_FORMAT_LABELS } from './competitionFormats';
 
 interface DashboardViewProps {
   openNewCompetitionModal: () => void;
+  openKingOfCourt: () => void;
   openAddPlayerModal: () => void;
   openSettingsModal: () => void;
   openAdvancedStatsModal: () => void;
@@ -45,6 +46,7 @@ export const SquashBallIcon: React.FC<{ className?: string }> = ({ className = '
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   openNewCompetitionModal,
+  openKingOfCourt,
   openAddPlayerModal,
   openSettingsModal,
   openAdvancedStatsModal,
@@ -244,6 +246,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       >
         <Trophy className="w-3.5 h-3.5 text-amber-500" />
         <span>New Competition</span>
+      </button>
+
+      <button
+        onClick={openKingOfCourt}
+        className="w-full min-h-[40px] py-2.5 bg-white hover:bg-slate-50 text-slate-900 font-bold text-xs rounded-xl shadow-2xs border border-slate-200 flex items-center justify-center space-x-1.5 transition-all active:scale-98"
+      >
+        <Crown className="w-3.5 h-3.5 text-amber-500" />
+        <span>King of the Court (3–4 players)</span>
       </button>
 
       {/* Active Competitions Preview */}

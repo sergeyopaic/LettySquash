@@ -1,7 +1,7 @@
 import { StorageRecoveryNotice } from './components/StorageRecoveryNotice';
 import { rememberModalPointer, clearModalPointer } from './components/modalFocusContext';
 import { StorageStatusBanner } from './components/StorageStatusBanner';
-import { SettingsModal, AddPlayerModal, PlayerProfileModal, NewMatchModal, NewCompetitionModal, CompetitionsListModal, CompetitionDetailModal, MatchDetailModal, AdvancedStatsModal, HowToPlayModal, HowToUseAppModal } from './components/DeferredDialogs';
+import { SettingsModal, AddPlayerModal, PlayerProfileModal, NewMatchModal, NewCompetitionModal, CompetitionsListModal, CompetitionDetailModal, MatchDetailModal, AdvancedStatsModal, HowToPlayModal, HowToUseAppModal, KingOfCourtModal } from './components/DeferredDialogs';
 import { ModalOverlay } from './components/ModalOverlay';
 import React, { useState } from 'react';
 import { SquashProvider, useSquash } from './context/SquashContext';
@@ -14,7 +14,7 @@ import { MatchHistoryView } from './components/MatchHistoryView';
 import { NavigationTabBar } from './components/NavigationTabBar';
 import type { TabType } from './components/NavigationTabBar';
 import type { Player } from './types/squash';
-import { Smartphone, Monitor, Wifi, Signal, BatteryMedium, Activity } from 'lucide-react';
+import { Activity } from 'lucide-react';
 
 const MainContainer: React.FC = () => {
   const { activeMatchState, getMatchById, cancelActiveMatch, hasStorageError, savedDataNeedsReview } = useSquash();
@@ -37,6 +37,7 @@ const MainContainer: React.FC = () => {
   // shown with the format panel expanded by default).
   const [isNewMatchOpen, setIsNewMatchOpen] = useState<boolean>(false);
   const [isNewCompetitionOpen, setIsNewCompetitionOpen] = useState<boolean>(false);
+  const [isKingOfCourtOpen, setIsKingOfCourtOpen] = useState<boolean>(false);
   const [isCompetitionsListOpen, setIsCompetitionsListOpen] = useState<boolean>(false);
   const [openCompetitionId, setOpenCompetitionId] = useState<string | null>(null);
   const [isAddPlayerOpen, setIsAddPlayerOpen] = useState<boolean>(false);
@@ -47,68 +48,14 @@ const MainContainer: React.FC = () => {
   const [isHowToUseAppOpen, setIsHowToUseAppOpen] = useState<boolean>(false);
   const [selectedPlayerProfile, setSelectedPlayerProfile] = useState<Player | null>(null);
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
-  const [isPhoneFrame, setIsPhoneFrame] = useState<boolean>(true);
 
   const selectedMatch = selectedMatchId ? getMatchById(selectedMatchId) || null : null;
 
   return (
-    <div onPointerDownCapture={rememberModalPointer} onKeyDownCapture={clearModalPointer} className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-0 sm:p-6 font-sans">
-      {/* Top Device Toggle Bar (for desktop preview) */}
-      <div className="hidden sm:flex items-center space-x-3 mb-4 text-xs font-semibold text-slate-400 bg-slate-900/90 backdrop-blur-md px-4 py-2 rounded-full border border-slate-800 shadow-lg">
-        <span>Preview Mode:</span>
-        <button
-          onClick={() => setIsPhoneFrame(true)}
-          className={`flex items-center space-x-1 px-3 py-1 rounded-full transition-all ${
-            isPhoneFrame ? 'bg-amber-400 text-slate-950 font-bold' : 'hover:text-white'
-          }`}
-        >
-          <Smartphone className="w-3.5 h-3.5" />
-          <span>iPhone 16 Pro Frame</span>
-        </button>
-        <button
-          onClick={() => setIsPhoneFrame(false)}
-          className={`flex items-center space-x-1 px-3 py-1 rounded-full transition-all ${
-            !isPhoneFrame ? 'bg-amber-400 text-slate-950 font-bold' : 'hover:text-white'
-          }`}
-        >
-          <Monitor className="w-3.5 h-3.5" />
-          <span>Fullscreen</span>
-        </button>
-      </div>
-
-      {/* Screen Frame Container Matching Main Window Color #F1F5F9 */}
-      <div
-        className={`${
-          isPhoneFrame
-            ? 'iphone-frame bg-[#F1F5F9] shadow-2xl relative'
-            : 'w-full max-w-md min-h-screen sm:min-h-[852px] bg-[#F1F5F9] sm:rounded-[44px] shadow-2xl relative overflow-hidden flex flex-col'
-        }`}
-      >
-        {/* Transparent Native iPhone Dynamic Island & Status Bar Area over #F1F5F9 */}
-        {isPhoneFrame ? (
-          <div className="h-[50px] bg-[#F1F5F9] flex items-center justify-between px-7 relative flex-shrink-0 z-30 select-none">
-            {/* Left: iOS Clock */}
-            <span className="text-xs font-black text-slate-900 tracking-tight font-mono">9:41</span>
-
-            {/* Center: Dynamic Island Pill */}
-            <div className="dynamic-island flex items-center justify-between px-3">
-              <div className="w-2.5 h-2.5 rounded-full bg-slate-900 border border-slate-800" />
-              <div className="flex items-center space-x-1">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              </div>
-            </div>
-
-            {/* Right: iOS System Icons (Signal, Wifi, Battery) */}
-            <div className="flex items-center space-x-1.5 text-slate-900">
-              <Signal className="w-3.5 h-3.5 fill-current" />
-              <Wifi className="w-3.5 h-3.5" />
-              <BatteryMedium className="w-4 h-4 fill-current" />
-            </div>
-          </div>
-        ) : (
-          <div className="h-3 bg-[#F1F5F9] flex-shrink-0" />
-        )}
-
+    <div onPointerDownCapture={rememberModalPointer} onKeyDownCapture={clearModalPointer} className="app-viewport bg-slate-950 flex justify-center font-sans">
+      {/* Full-height app column. The device draws its own status bar, in Safari and
+          when launched from the Home Screen. */}
+      <div className="app-shell bg-[#F1F5F9]">
         {/* Scrollable View Content with Unified #F1F5F9 Background */}
         <StorageRecoveryNotice />
         <StorageStatusBanner />
@@ -119,6 +66,7 @@ const MainContainer: React.FC = () => {
               // activeFolder={activeFolder}
               // onSelectFolder={(f) => setActiveFolderId(f.id)}
               openNewCompetitionModal={() => setIsNewCompetitionOpen(true)}
+              openKingOfCourt={() => setIsKingOfCourtOpen(true)}
               openAddPlayerModal={() => setIsAddPlayerOpen(true)}
               openSettingsModal={() => setIsSettingsOpen(true)}
               openAdvancedStatsModal={() => setIsAdvancedStatsOpen(true)}
@@ -198,7 +146,9 @@ const MainContainer: React.FC = () => {
           </ModalOverlay>
         )}
 
-        {/* Modals Container inside Phone Frame */}
+        {/* Modals */}
+        {isKingOfCourtOpen && <KingOfCourtModal onClose={() => setIsKingOfCourtOpen(false)} />}
+
         <NewMatchModal
           isOpen={isNewMatchOpen}
           onClose={() => setIsNewMatchOpen(false)}

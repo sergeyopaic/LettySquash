@@ -19,7 +19,7 @@ export const NavigationTabBar: React.FC<NavigationTabBarProps> = ({
   goToNewMatch,
 }) => {
   return (
-    <div className="fixed bottom-0 left-0 right-0 max-w-md mx-auto z-40 bg-white/95 backdrop-blur-xl border-t border-slate-200/80 px-4 py-2 flex justify-around items-center shadow-lg">
+    <div className="fixed bottom-0 left-0 right-0 max-w-md mx-auto z-40 bg-white/95 backdrop-blur-xl border-t border-slate-200/80 px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex justify-around items-center shadow-lg">
       <button
         onClick={() => setActiveTab('home')}
         className={`flex flex-col items-center space-y-0.5 transition-colors ${

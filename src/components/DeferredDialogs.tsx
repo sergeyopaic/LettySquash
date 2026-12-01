@@ -132,3 +132,12 @@ export const NewMatchModal = (props: React.ComponentProps<typeof LazyNewMatchMod
   </PanelBoundary>
 ) : null;
 
+
+const LazyKingOfCourtModal = lazy(() => import('./KingOfCourtModal').then(module => ({ default: module.KingOfCourtModal })));
+export const KingOfCourtModal = (props: React.ComponentProps<typeof LazyKingOfCourtModal>) => (
+  <PanelBoundary onClose={props.onClose}>
+    <Suspense fallback={<PendingPanel onClose={props.onClose} />}>
+      <LazyKingOfCourtModal {...props} />
+    </Suspense>
+  </PanelBoundary>
+);

@@ -29,6 +29,7 @@
     color: var(--text-primary);
     margin: 0;
     padding: 0;
+    overscroll-behavior: none;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     user-select: none;
@@ -116,48 +117,29 @@
   opacity: 0.9;
 }
 
-/* iPhone Frame styling */
-.iphone-frame {
-  width: 393px;
-  height: 852px;
-  background: #ffffff;
-  border-radius: 54px;
-  box-shadow: 0 0 0 12px #020617, 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+/* The app fills the screen. Safe-area insets keep controls clear of the notch and
+   the home indicator when it runs from the Home Screen. */
+.app-viewport {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.app-shell {
+  width: 100%;
+  max-width: 28rem;
+  height: 100%;
   position: relative;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-}
-
-@media (max-width: 639px) {
-  .iphone-frame {
-    width: 100%;
-    height: 100dvh;
-    border-radius: 0;
-    box-shadow: none;
-  }
-}
-
-.dynamic-island {
-  width: 125px;
-  height: 35px;
-  background: #000000;
-  border-radius: 20px;
-  position: absolute;
-  top: 10px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 12px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 /* Keep long referee dialogs usable on short landscape screens. */
 .letty-modal > :first-child {
-  max-height: calc(100dvh - 2rem);
+  max-height: calc(100dvh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
