@@ -3,10 +3,11 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SquashProvider, useSquash } from '../src/context/SquashContext';
 import type { MatchFormat } from '../src/types/squash';
+import { demoStorage } from './fixtures/seed';
 
 vi.mock('canvas-confetti', () => ({ default: vi.fn() }));
 const wrapper = ({ children }: { children: React.ReactNode }) => <SquashProvider>{children}</SquashProvider>;
-beforeEach(() => { localStorage.clear(); vi.useFakeTimers(); });
+beforeEach(() => { localStorage.clear(); const demo = demoStorage(); localStorage.setItem(demo.key, demo.value); vi.useFakeTimers(); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 function setup(format: MatchFormat = 'BEST_OF_3', target = 11, gap = true, handicap = 0) {

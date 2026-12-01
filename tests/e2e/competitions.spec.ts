@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { INITIAL_PLAYERS, INITIAL_FOLDERS } from '../../src/data/mockData';
+import { INITIAL_PLAYERS, INITIAL_FOLDERS } from '../fixtures/demoData';
 import { DEFAULT_SETTINGS } from '../../src/utils/database';
 import type { CompetitionFormat } from '../../src/types/squash';
 

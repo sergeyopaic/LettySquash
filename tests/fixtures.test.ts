@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateRoundRobinFixtures, generateSingleEliminationBracket, generateDoubleEliminationBracket, generateGroupsPlayoffBracket, resolveFixturePlayers, getFixtureWinnerId, findFixtureMatch } from '../src/utils/fixtureUtils';
-import { INITIAL_PLAYERS } from '../src/data/mockData';
+import { INITIAL_PLAYERS } from './fixtures/demoData';
 import { computePlayerStats } from '../src/utils/folderUtils';
 import { computeClubRatings } from '../src/utils/ratingUtils';
 import { computeStandingsForFixtures } from '../src/utils/standingsUtils';

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useSquash } from '../context/SquashContext';
-import { LETTY_TIP_ITEMS } from '../data/mockData';
+import { LETTY_TIP_ITEMS } from '../data/lettyTips';
 import { RefreshCw, X, BookOpen, Smartphone } from 'lucide-react';
 
 interface LettyBannerProps {

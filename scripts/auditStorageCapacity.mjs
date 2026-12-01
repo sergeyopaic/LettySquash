@@ -1,5 +1,5 @@
 import { chromium } from '@playwright/test';
-import { INITIAL_MATCHES, INITIAL_PLAYERS } from '../src/data/mockData.ts';
+import { INITIAL_MATCHES, INITIAL_PLAYERS } from '../tests/fixtures/demoData.ts';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 

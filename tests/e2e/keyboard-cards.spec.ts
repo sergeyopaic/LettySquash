@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Locator, type Page } from '@playwright/test';
+import { seedDemo } from './seedDemo';
 
 const tabTo = async (page: Page, target: Locator) => {
   for (let i = 0; i < 40 && !(await target.evaluate(element => element === document.activeElement)); i++) await page.keyboard.press('Tab');
@@ -8,6 +9,7 @@ const tabTo = async (page: Page, target: Locator) => {
 
 test('opens roster, history, report profiles and competitions using keyboard card actions', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 900 });
+  await seedDemo(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'Players', exact: true }).click();
   const profile = page.getByRole('button', { name: /^Open profile for / }).first();

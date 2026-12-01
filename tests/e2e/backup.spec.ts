@@ -2,8 +2,9 @@ import { test, expect } from '@playwright/test';
 import { stat } from 'node:fs/promises';
 import { createBackup, parseBackup } from '../../src/utils/backupUtils';
 import { DEFAULT_SETTINGS, type DatabaseSnapshot } from '../../src/utils/database';
-import { INITIAL_PLAYERS } from '../../src/data/mockData';
+import { INITIAL_PLAYERS } from '../fixtures/demoData';
 import { applyPoint } from '../../src/utils/scoringEngine';
+import { seedDemo } from './seedDemo';
 
 const replacement = (): DatabaseSnapshot => ({
   players: structuredClone(INITIAL_PLAYERS.slice(0, 2)), matches: [], competitions: [], folders: [],
@@ -17,6 +18,7 @@ const openData = async (page: import('@playwright/test').Page) => {
 
 test('exports the whole database, previews a restore, cancels safely and persists replacement', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
+  await seedDemo(page);
   await page.goto('/');
   await openData(page);
   await page.evaluate(() => {

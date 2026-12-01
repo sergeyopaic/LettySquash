@@ -2,15 +2,14 @@ import React from 'react';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SquashProvider, useSquash } from '../src/context/SquashContext';
-import { DATABASE_KEY, DEFAULT_SETTINGS, loadDatabase, saveDatabase, type DatabaseSnapshot } from '../src/utils/database';
+import { DATABASE_KEY, loadDatabase, saveDatabase, type DatabaseSnapshot } from '../src/utils/database';
 import { createBackup, parseBackup, prepareRestoredDatabase } from '../src/utils/backupUtils';
-import { INITIAL_COMPETITIONS, INITIAL_FOLDERS, INITIAL_MATCHES, INITIAL_PLAYERS } from '../src/data/mockData';
+import { INITIAL_PLAYERS } from './fixtures/demoData';
+import { demoSnapshot as data, demoStorage } from './fixtures/seed';
 vi.mock('canvas-confetti', () => ({ default: vi.fn() }));
 
 const wrapper = ({ children }: { children: React.ReactNode }) => <SquashProvider>{children}</SquashProvider>;
-const data = (): DatabaseSnapshot => structuredClone({ players: INITIAL_PLAYERS, matches: INITIAL_MATCHES,
-  competitions: INITIAL_COMPETITIONS, folders: INITIAL_FOLDERS, settings: DEFAULT_SETTINGS, activeMatchState: null });
-beforeEach(() => { localStorage.clear(); vi.useFakeTimers(); vi.spyOn(console, 'warn').mockImplementation(() => {}); });
+beforeEach(() => { localStorage.clear(); const demo = demoStorage(); localStorage.setItem(demo.key, demo.value); vi.useFakeTimers(); vi.spyOn(console, 'warn').mockImplementation(() => {}); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('database backup', () => {
@@ -44,6 +43,7 @@ describe('database backup', () => {
     expect(() => parseBackup(JSON.stringify(backup))).toThrow(/invalid data/);
   });
   it('migrates old separate keys and prefers the new complete snapshot afterward', () => {
+    localStorage.clear();
     localStorage.setItem('letty_squash_players_v5', JSON.stringify(INITIAL_PLAYERS.slice(0, 2)));
     const migrated = loadDatabase();
     expect(migrated.players).toHaveLength(2);
@@ -54,7 +54,7 @@ describe('database backup', () => {
   });
   it('rejects a corrupted complete snapshot and retains the raw recovery copy', () => {
     localStorage.setItem(DATABASE_KEY, '{broken');
-    expect(loadDatabase().players).toHaveLength(INITIAL_PLAYERS.length);
+    expect(loadDatabase().players).toEqual([]);
     expect(localStorage.getItem(`${DATABASE_KEY}_recovery`)).toBe('{broken');
   });
   it('restores all categories and keeps the replacement across reload', () => {

@@ -43,7 +43,8 @@ and share a result card when it's over. Letty the otter keeps you company.
 | --- | --- | --- |
 | <img src="docs/screenshots/match-photo.png" alt="Choosing a background for the match photo" width="250"> | <img src="docs/screenshots/history.png" alt="Match history with filters by competition type" width="250"> | <img src="docs/screenshots/players.png" alt="Player profiles with match counts, win rate and rating" width="250"> |
 
-The screenshots show the demo data the app starts with.
+A new installation starts empty. The screenshots show sample data; the version that
+ships with it is kept on the `demo-data` branch.
 
 ## Tech
 

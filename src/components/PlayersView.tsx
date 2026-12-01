@@ -50,6 +50,9 @@ export const PlayersView: React.FC<PlayersViewProps> = ({
       </div>
 
       <div className="space-y-3">
+        {folderPlayers.length === 0 && (
+          <p className="ios-card rounded-2xl p-6 text-center text-xs font-semibold text-slate-500">No players yet. Add the first player to get started.</p>
+        )}
         {folderPlayers.map((player) => {
           const winRate = getWinRate(player.wins, player.totalMatches);
           return (

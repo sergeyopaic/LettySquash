@@ -96,7 +96,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       ? Math.round(
           folderMatches.reduce((acc, m) => acc + m.totalDurationSeconds, 0) / folderMatches.length / 60
         )
-      : 32;
+      : null;
 
   // Folder-scoped rating, used only by the Spotlight card nested inside the folder-labeled
   // Stats card below — kept separate from the global topPlayers above so that card doesn't
@@ -319,6 +319,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         <div className="space-y-2">
+          {recentMatches.length === 0 && (
+            <p className="ios-card rounded-2xl p-4 text-center text-xs font-semibold text-slate-500">No matches yet. Start a Quick Match above.</p>
+          )}
           {recentMatches.map((m) => {
             const matchWinnerId = getMatchWinnerId(m);
             const isP1Winner = matchWinnerId === m.player1.id;
@@ -436,6 +439,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         <div className="ios-card rounded-2xl divide-y divide-slate-100 p-0 overflow-hidden">
+          {topPlayers.length === 0 && (
+            <p className="p-4 text-center text-xs font-semibold text-slate-500">No players yet.</p>
+          )}
           {topPlayers.map((player) => {
             const rating = globalRatings[player.id];
 
@@ -509,7 +515,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 flex flex-col justify-center">
-            <p className="text-lg font-black text-slate-900">{avgMatchDurationMins} min</p>
+            <p className="text-lg font-black text-slate-900">{avgMatchDurationMins === null ? '—' : `${avgMatchDurationMins} min`}</p>
             <p className="text-[10px] text-slate-500 font-medium mt-0.5">Avg Match Duration</p>
           </div>
         </div>

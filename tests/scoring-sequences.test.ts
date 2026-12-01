@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INITIAL_PLAYERS } from '../src/data/mockData';
+import { INITIAL_PLAYERS } from './fixtures/demoData';
 import type { LiveMatchState, MatchFormat, DecisionType } from '../src/types/squash';
 import { applyPoint, applyDecision, applyUndo, resetGame, restartMatch, GAME_BREAK_SECONDS } from '../src/utils/scoringEngine';
 import { updateClockedMatch } from '../src/utils/matchClock';

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { INITIAL_PLAYERS } from '../../src/data/mockData';
+import { INITIAL_PLAYERS } from '../fixtures/demoData';
 import type { LiveMatchState } from '../../src/types/squash';
 
 test('handicap report before saving uses real points and offers text when clipboard is denied', async ({ page }) => {

@@ -1,7 +1,7 @@
 import React from 'react';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { INITIAL_MATCHES } from '../src/data/mockData';
+import { INITIAL_MATCHES } from './fixtures/demoData';
 import { getEarnedGamePoints, getMatchPointCount, getMatchRallyCount } from '../src/utils/matchUtils';
 import { calculateGameRallyRibbon } from '../src/utils/rallyStatsUtils';
 import { SquashProvider } from '../src/context/SquashContext';

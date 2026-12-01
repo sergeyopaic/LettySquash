@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { createBackup } from '../../src/utils/backupUtils';
 import { DEFAULT_SETTINGS } from '../../src/utils/database';
-import { INITIAL_PLAYERS } from '../../src/data/mockData';
+import { INITIAL_PLAYERS } from '../fixtures/demoData';
 
 for (const [label, raw] of [['broken JSON', '{original damaged JSON'], ['future schema', '{"version":99,"data":{"future":"original"}}']]) {
   test(`protects ${label} until fallback is explicitly accepted and downloads the original`, async ({ page }) => {

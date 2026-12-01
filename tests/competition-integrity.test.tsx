@@ -2,7 +2,7 @@ import React from 'react';
 import { cleanup, render, act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { hasPlayedDependentFixture } from '../src/utils/competitionIntegrity';
-import { INITIAL_PLAYERS } from '../src/data/mockData';
+import { INITIAL_PLAYERS } from './fixtures/demoData';
 import { SquashProvider, useSquash } from '../src/context/SquashContext';
 import { CompetitionDetailModal } from '../src/components/CompetitionDetailModal';
 import { DEFAULT_SETTINGS, saveDatabase } from '../src/utils/database';

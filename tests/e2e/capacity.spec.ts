@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { createBackup } from '../../src/utils/backupUtils';
 import { DEFAULT_SETTINGS } from '../../src/utils/database';
-import { INITIAL_PLAYERS } from '../../src/data/mockData';
+import { INITIAL_PLAYERS } from '../fixtures/demoData';
 
 test('real browser quota failure keeps the database intact and restore succeeds after space is freed', async ({ page }) => {
   await page.goto('/');

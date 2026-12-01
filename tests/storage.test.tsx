@@ -2,7 +2,7 @@ import React from 'react';
 import { act, cleanup, render, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SquashProvider, useSquash } from '../src/context/SquashContext';
-import { INITIAL_MATCHES, INITIAL_PLAYERS, INITIAL_COMPETITIONS, INITIAL_FOLDERS } from '../src/data/mockData';
+import { INITIAL_MATCHES, INITIAL_PLAYERS, INITIAL_COMPETITIONS, INITIAL_FOLDERS } from './fixtures/demoData';
 import { arrayOf, isMatch, isCompetition, isFolder, loadFromStorage, isPlayer } from '../src/utils/storage';
 import { LettyBanner } from '../src/components/LettyBanner';
 
@@ -13,7 +13,7 @@ afterEach(cleanup);
 it.each(['{broken', 'null', '{}', '[null]', '[{}]', '"text"', '42'])('recovers roster from invalid saved value %s without losing the raw value', value => {
   localStorage.setItem('letty_squash_players_v5', value);
   const { result } = renderHook(() => useSquash(), { wrapper });
-  expect(result.current.players.length).toBe(INITIAL_PLAYERS.length);
+  expect(result.current.players).toEqual([]);
   expect(localStorage.getItem('letty_squash_players_v5_recovery')).toBe(value);
 });
 
@@ -21,6 +21,11 @@ it.each(['{}', '[]', '{"match":{}}', '{"match":null}'])('ignores invalid live st
   localStorage.setItem('letty_squash_active_match_v1', value);
   const { result } = renderHook(() => useSquash(), { wrapper });
   expect(result.current.activeMatchState).toBeNull();
+});
+
+it('starts a new installation with no sample records', () => {
+  const { result } = renderHook(() => useSquash(), { wrapper });
+  expect([result.current.players, result.current.matches, result.current.competitions, result.current.folders]).toEqual([[], [], [], []]);
 });
 
 it('accepts existing demo records without migration or deletion', () => {

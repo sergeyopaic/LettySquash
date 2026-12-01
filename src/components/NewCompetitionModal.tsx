@@ -49,7 +49,7 @@ export const NewCompetitionModal: React.FC<NewCompetitionModalProps> = ({ isOpen
 
   const [step, setStep] = useState<WizardStep>('FORMAT');
   const [competitionName, setCompetitionName] = useState('');
-  const [selectedFormat, setSelectedFormat] = useState<CompetitionFormat>('INTERCLUB_4VS4');
+  const [selectedFormat, setSelectedFormat] = useState<CompetitionFormat>(folders.length >= 2 ? 'INTERCLUB_4VS4' : 'LEAGUE');
   const [matchFormat, setMatchFormat] = useState<MatchFormat>('BEST_OF_5');
   const [targetPoints, setTargetPoints] = useState<number>(11);
 
@@ -81,7 +81,7 @@ export const NewCompetitionModal: React.FC<NewCompetitionModalProps> = ({ isOpen
     if (isOpen) {
       setStep('FORMAT');
       setCompetitionName('');
-      setSelectedFormat('INTERCLUB_4VS4');
+      setSelectedFormat(folders.length >= 2 ? 'INTERCLUB_4VS4' : 'LEAGUE');
       setMatchFormat('BEST_OF_5');
       setTargetPoints(11);
       setSelectedPlayerIds(players.map((p) => p.id));
@@ -283,7 +283,8 @@ export const NewCompetitionModal: React.FC<NewCompetitionModalProps> = ({ isOpen
           /* STEP 1 — FORMAT SELECTION ONLY                                 */
           /* ------------------------------------------------------------- */
           <div className="space-y-2">
-            {COMPETITION_FORMATS.map((f) => (
+            {/* Interclub needs two club rosters, which a new installation does not have. */}
+            {COMPETITION_FORMATS.filter((f) => f.id !== 'INTERCLUB_4VS4' || folders.length >= 2).map((f) => (
               <button
                 type="button"
                 key={f.id}
@@ -312,7 +313,7 @@ export const NewCompetitionModal: React.FC<NewCompetitionModalProps> = ({ isOpen
               <label className="text-xs font-bold text-slate-600 block">Competition Name</label>
               <input
                 type="text"
-                placeholder="e.g. Remuera Rackets Club vs Belmont Squash Club"
+                placeholder="e.g. Winter League"
                 aria-label="Competition Name"
                 value={competitionName}
                 onChange={(e) => setCompetitionName(e.target.value)}

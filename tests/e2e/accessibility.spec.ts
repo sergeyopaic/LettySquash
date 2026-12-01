@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { writeFile } from 'node:fs/promises';
+import { seedDemo } from './seedDemo';
 
 test('primary referee views have no automatically detected WCAG violations', async ({ page }, testInfo) => {
   const audit = async (name: string) => {
@@ -10,6 +11,7 @@ test('primary referee views have no automatically detected WCAG violations', asy
     await writeFile(testInfo.outputPath(`${name}-accessibility.json`), JSON.stringify({ violations, manualReview: result.incomplete.map(item => ({ id: item.id, nodes: item.nodes.map(node => ({ target: node.target, summary: node.failureSummary })) })) }, null, 2));
     expect.soft(violations, name).toEqual([]);
   };
+  await seedDemo(page);
   await page.goto('/');
   await audit('home');
   await page.getByTitle('Settings', { exact: true }).click();
