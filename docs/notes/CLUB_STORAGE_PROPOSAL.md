@@ -92,6 +92,8 @@ ladder_entries(club_id, ladder_id, player_id, position, revision)
 
 ## Последовательность внедрения
 
+Работа разделена на отдельные issues и PR: [#21 — схема и RLS](https://github.com/sergeyopaic/LettySquash/issues/21), [#22 — допуск устройств](https://github.com/sergeyopaic/LettySquash/issues/22), [#23 — общие данные и публикация](https://github.com/sergeyopaic/LettySquash/issues/23), [#24 — офлайн-синхронизация](https://github.com/sergeyopaic/LettySquash/issues/24). Технические границы первой миграции и способы проверки описаны в [backend README](../../supabase/README.md). Подключения приложения к production-базе на этом этапе ещё нет.
+
 1. Завершить локальные backup/restore и офлайн-черновик; не терять существующие данные при миграции.
 2. Согласовать первичное назначение владельца, восстановление его доступа и видимость результатов.
 3. Поднять тестовый сервер: схема клубов, роли, заявки и одобрение устройств. Проверить запрет доступа между двумя тестовыми клубами.
