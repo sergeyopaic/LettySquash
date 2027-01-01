@@ -1,3 +1,4 @@
+import { appStorage } from './demoMode';
 import type { AppSettings, Competition, Folder, LiveMatchState, Player, SquashMatch } from '../types/squash';
 
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -86,7 +87,7 @@ export interface StorageLoadIssue { key: string; raw: string | null }
 export const loadFromStorage = <T,>(key: string, fallback: T, valid: (value: unknown) => value is T, onIssue?: (issue: StorageLoadIssue) => void): T => {
   let saved: string | null = null;
   try {
-    saved = localStorage.getItem(key);
+    saved = appStorage().getItem(key);
     if (saved === null) return fallback;
     const parsed: unknown = JSON.parse(saved);
     if (!valid(parsed)) throw new Error('Invalid stored data shape');
@@ -94,9 +95,9 @@ export const loadFromStorage = <T,>(key: string, fallback: T, valid: (value: unk
   } catch (error) {
     try {
       if (saved !== null) {
-        const first = localStorage.getItem(`${key}_recovery`);
-        if (first === null) localStorage.setItem(`${key}_recovery`, saved);
-        else if (first !== saved) localStorage.setItem(`${key}_recovery_latest`, saved);
+        const first = appStorage().getItem(`${key}_recovery`);
+        if (first === null) appStorage().setItem(`${key}_recovery`, saved);
+        else if (first !== saved) appStorage().setItem(`${key}_recovery_latest`, saved);
       }
     } catch { /* Storage may be blocked or full. */ }
     onIssue?.({ key, raw: saved });

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { isDemo } from '../utils/demoMode';
 
 /** Mount storage writers only while this tab owns the origin-wide editing lock. */
 export const SingleTabGuard: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -6,6 +7,8 @@ export const SingleTabGuard: React.FC<{ children: React.ReactNode }> = ({ childr
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    // Every demo tab has its own records, so there is nothing to lock.
+    if (isDemo()) { setStatus('ready'); return; }
     if (!navigator.locks) {
       setStatus('unsupported');
       return;
