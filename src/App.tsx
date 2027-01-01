@@ -1,5 +1,6 @@
 import { StorageRecoveryNotice } from './components/StorageRecoveryNotice';
 import { rememberModalPointer, clearModalPointer } from './components/modalFocusContext';
+import { DemoBanner } from './components/DemoBanner';
 import { StorageStatusBanner } from './components/StorageStatusBanner';
 import { SettingsModal, AddPlayerModal, PlayerProfileModal, NewMatchModal, NewCompetitionModal, CompetitionsListModal, CompetitionDetailModal, MatchDetailModal, AdvancedStatsModal, HowToPlayModal, HowToUseAppModal, KingOfCourtModal } from './components/DeferredDialogs';
 import { ModalOverlay } from './components/ModalOverlay';
@@ -57,6 +58,7 @@ const MainContainer: React.FC = () => {
           when launched from the Home Screen. */}
       <div className="app-shell bg-[#F1F5F9]">
         {/* Scrollable View Content with Unified #F1F5F9 Background */}
+        <DemoBanner />
         <StorageRecoveryNotice />
         <StorageStatusBanner />
         <OfflineUpdateBanner hasActiveMatch={!!activeMatchState} hasUnsavedChanges={hasStorageError || savedDataNeedsReview} />

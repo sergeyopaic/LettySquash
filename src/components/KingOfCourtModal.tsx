@@ -1,3 +1,4 @@
+import { appStorage } from '../utils/demoMode';
 import React, { useState } from 'react';
 import { Crown, Undo2, UserMinus, Users, X } from 'lucide-react';
 import { useSquash } from '../context/SquashContext';
@@ -87,7 +88,7 @@ export const KingOfCourtModal: React.FC<{ onClose: () => void }> = ({ onClose })
     setSession(next);
     setConfirmReset(false);
     try {
-      localStorage.setItem(KING_STORAGE_KEY, JSON.stringify(next));
+      appStorage().setItem(KING_STORAGE_KEY, JSON.stringify(next));
       setSaveFailed(false);
     } catch { setSaveFailed(true); }
   };

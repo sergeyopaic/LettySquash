@@ -1,3 +1,4 @@
+import { appStorage } from './demoMode';
 import type { AppSettings, Competition, Folder, LiveMatchState, Player, SquashMatch } from '../types/squash';
 import { arrayOf, isCompetition, isFolder, isLiveMatch, isMatch, isPlayer, isSettings, loadFromStorage, type StorageLoadIssue } from './storage';
 
@@ -47,5 +48,5 @@ export const loadDatabase = (): DatabaseSnapshot => loadDatabaseWithDiagnostics(
 
 /** setItem replaces one value atomically; a quota failure cannot leave half a restore. */
 export const saveDatabase = (data: DatabaseSnapshot): void => {
-  localStorage.setItem(DATABASE_KEY, JSON.stringify({ version: 1, data } satisfies StoredDatabase));
+  appStorage().setItem(DATABASE_KEY, JSON.stringify({ version: 1, data } satisfies StoredDatabase));
 };

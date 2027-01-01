@@ -1,3 +1,4 @@
+import { appStorage } from '../utils/demoMode';
 import { ModalOverlay } from './ModalOverlay';
 import React, { useState } from 'react';
 import { useSquash } from '../context/SquashContext';
@@ -36,7 +37,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   if (!isOpen) return null;
 
   const handleResetWelcomeBanner = () => {
-    localStorage.removeItem('welcomeBannerDismissed');
+    appStorage().removeItem('welcomeBannerDismissed');
     // Any already-mounted LettyBanner only read localStorage once, on mount — without
     // this, the flag is cleared but the banner stays hidden until the next full reload.
     window.dispatchEvent(new Event(WELCOME_BANNER_RESTORED_EVENT));

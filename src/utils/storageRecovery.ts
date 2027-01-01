@@ -1,3 +1,4 @@
+import { appStorage } from './demoMode';
 import type { StorageLoadIssue } from './storage';
 import { downloadBackup } from './backupUtils';
 
@@ -14,7 +15,7 @@ export const getStorageRecoveryRecords = (issues: StorageLoadIssue[] = []): Reco
   for (const key of STORAGE_KEYS) {
     try {
       for (const suffix of ['_recovery', '_recovery_latest']) {
-        const raw = localStorage.getItem(key + suffix);
+        const raw = appStorage().getItem(key + suffix);
         if (raw !== null) add({ key, raw, source: 'saved-recovery' });
       }
     } catch { /* The current-load copy is still downloadable if storage is blocked. */ }

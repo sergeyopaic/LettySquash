@@ -4,7 +4,9 @@ A squash scoring app for players who referee their own matches. Score a match
 point by point on your phone, let the app keep track of the serve and the score,
 and share a result card when it's over. Letty the otter keeps you company.
 
-**Live demo:** https://letty-squash.vercel.app
+**Live demo with sample matches:** https://letty-squash.vercel.app/?demo
+
+**Your own, empty app:** https://letty-squash.vercel.app
 
 | Home | Live scoreboard | Match scorecard |
 | --- | --- | --- |
@@ -43,19 +45,20 @@ and share a result card when it's over. Letty the otter keeps you company.
 | --- | --- | --- |
 | <img src="docs/screenshots/match-photo.png" alt="Choosing a background for the match photo" width="250"> | <img src="docs/screenshots/history.png" alt="Match history with filters by competition type" width="250"> | <img src="docs/screenshots/players.png" alt="Player profiles with match counts, win rate and rating" width="250"> |
 
-A new installation starts empty. The screenshots show sample data; the version that
-ships with it is kept on the `demo-data` branch.
+A new installation starts empty. The screenshots show the sample data you get by opening
+the app with `/?demo`. The demo keeps its records in the browser tab, apart from your real
+matches, and they are gone when you close it.
 
 ## Tech
 
 - React 19 and TypeScript, built with Vite
 - Tailwind CSS
 - `lucide-react` for icons, `canvas-confetti` for the winner's moment
-- `localStorage` for persistence
+- `localStorage` for persistence (`sessionStorage` in the demo)
 - Oxlint for linting
 
-On a desktop the app is a centred column. To install it on an iPhone, open the live
-demo in Safari, tap Share and choose **Add to Home Screen**; it then opens full
+On a desktop the app is a centred column. To install it on an iPhone, open
+https://letty-squash.vercel.app in Safari, tap Share and choose **Add to Home Screen**; it then opens full
 screen, like an app.
 
 The `ios/` folder contains an older SwiftUI prototype requiring separate Xcode validation.
